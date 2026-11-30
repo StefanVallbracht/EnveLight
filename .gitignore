@@ -1,0 +1,16 @@
+# Portable toolchain and build outputs
+_tools/
+build/
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# OS noise
+Thumbs.db
+Desktop.ini
+
+# Keep the historical Builds/ folder tracked; only ignore generated intermediates there.
+Builds/Intermediates/
+Builds/VisualStudio*/

@@ -1,66 +1,55 @@
-/*
-  ==============================================================================
-
-    This file was auto-generated!
-
-    It contains the basic framework code for a JUCE plugin editor.
-
-  ==============================================================================
-*/
-
 #pragma once
 
-#include "../JuceLibraryCode/JuceHeader.h"
-#include "PluginProcessor.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <array>
+#include <memory>
+
 #include "GuiParams.h"
+#include "PatchEditor.h"
+#include "PluginProcessor.h"
 
-//==============================================================================
-/**
-*/
-
-class GarageLightsAudioProcessorEditor  : public AudioProcessorEditor, public Button::Listener
+class GarageLightsAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                         private juce::Button::Listener
 {
 public:
-	GarageLightsAudioProcessorEditor(GarageLightsAudioProcessor&, AudioProcessorValueTreeState& vts);
-    ~GarageLightsAudioProcessorEditor();
+    explicit GarageLightsAudioProcessorEditor (GarageLightsAudioProcessor& p,
+                                               juce::AudioProcessorValueTreeState& vts);
+    ~GarageLightsAudioProcessorEditor() override;
 
-    //==============================================================================
-    void paint (Graphics&) override;
+    void paint (juce::Graphics& g) override;
     void resized() override;
-
-	void buttonClicked(Button* button) override;
-
-	typedef AudioProcessorValueTreeState::SliderAttachment SliderAttachment;
+    void mouseDown (const juce::MouseEvent& event) override;
 
 private:
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-	void pageChange(int);
+    void buttonClicked (juce::Button* button) override;
+    void pageChange (int direction);
+    void updateConnectionStatus();
+    void openPatchEditor (int channel);
 
-	void determineConnectionStatus();
-
-    // This reference is provided as a quick way for your editor to
-    // access the processor object that created it.
     GarageLightsAudioProcessor& processor;
+    juce::AudioProcessorValueTreeState& valueTreeState;
 
-	AudioProcessorValueTreeState& valueTreeState;
+    GuiParams gp;
+    MyLookAndFeel myLookAndFeel;
 
-	GuiParams gp;
+    std::array<juce::Slider, NUMBER_CHANNELS> dmxLevelSlider;
+    std::array<std::unique_ptr<SliderAttachment>, NUMBER_CHANNELS> dmxLevelSliderAttachment;
 
-	MyLookAndFeel myLookAndFeel;
+    juce::TextButton connectUsbButton { "Connect USB" };
+    juce::TextButton disconnectButton { "Disconnect" };
+    juce::TextButton blackoutButton { "Blackout" };
+    juce::TextButton patchButton { "Patch" };
+    juce::ArrowButton pageRightButton { "pageRightButton", 0.0f, juce::Colours::white };
+    juce::ArrowButton pageLeftButton { "pageLeftButton", 0.5f, juce::Colours::white };
+    juce::OwnedArray<juce::ShapeButton> colorSelectButtons;
 
-	Slider dmxLevelSlider[NUMBER_CHANNELS];
-	ScopedPointer<SliderAttachment> dmxLevelSliderAttachment[NUMBER_CHANNELS];
+    PatchEditor patchEditor;
+    juce::String consoleText;
+    bool connectAttempt = false;
 
-	TextButton connectUsbButton;
-	TextButton blackoutButton;
-	TextButton disconnectButton;
-	ArrowButton pageRightButton{ "pageRightButton", 0.0f, Colours::white };
-	ArrowButton pageLeftButton{ "pageLeftButton", 0.5f, Colours::white };
-	OwnedArray<ShapeButton> colorSelectButtons;
-
-	String consoleText;
-
-	boolean connectAttempt;
-
-	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GarageLightsAudioProcessorEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GarageLightsAudioProcessorEditor)
 };

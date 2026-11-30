@@ -1,176 +1,220 @@
-/*
-  ==============================================================================
-
-    GuiParams.h
-    Created: 7 Feb 2018 5:30:09pm
-    Author:  Spenser
-
-  ==============================================================================
-*/
-
 #pragma once
-#include "../JuceLibraryCode/JuceHeader.h"
 
-#define NUMBER_SLIDERS 32 //Number of sliders which will appear on a single page.
-#define NUMBER_CHANNELS 512 //Number of DMX channels to create (512 is the maximum for a single universe).
-#define NUMBER_COLORS 9 //Number of color options for the GUI (buttons on top right).
+#include <juce_gui_basics/juce_gui_basics.h>
 
-//A class which holds and calculates gui parameters.
-class GuiParams {
+#include "PatchData.h"
+
+#define NUMBER_SLIDERS 32  // Sliders visible on one page.
+#define NUMBER_CHANNELS 512
+#define NUMBER_COLORS 9
+
+// Holds the calculated GUI layout and the drawing helpers used by the editor.
+class GuiParams
+{
 public:
-	GuiParams() {
-		numSliderColumns = NUMBER_SLIDERS / numSliderRows;
-		width = sliderWidth * numSliderColumns + padding * (numSliderColumns + 1);
-		consoleY = titleHeight + padding;
-		channelSelectorY = consoleY + consoleHeight + padding;
-		sliderLabel1Y = channelSelectorY + sliderLabelHeight;
-		sliderRow1Y = sliderLabel1Y + sliderLabelHeight;
-		sliderLabel2Y = sliderRow1Y + sliderHeight + padding;
-		sliderRow2Y = sliderLabel2Y + sliderLabelHeight;
-		footerY = sliderRow2Y + sliderHeight + padding;
-		height = footerY + footerHeight;
-		consoleWidth = width - connectButtonWidth * 2 - padding * 4;
-	}
+    GuiParams()
+    {
+        numSliderColumns = NUMBER_SLIDERS / numSliderRows;
+        width = sliderWidth * numSliderColumns + padding * (numSliderColumns + 1);
+        consoleY = titleHeight + padding;
+        channelSelectorY = consoleY + consoleHeight + padding;
+        sliderLabel1Y = channelSelectorY + sliderLabelHeight;
+        sliderRow1Y = sliderLabel1Y + sliderLabelHeight;
+        sliderLabel2Y = sliderRow1Y + sliderHeight + padding;
+        sliderRow2Y = sliderLabel2Y + sliderLabelHeight;
+        footerY = sliderRow2Y + sliderHeight + padding;
+        height = footerY + footerHeight;
+        consoleWidth = width - connectButtonWidth * 2 - padding * 4;
+    }
 
-	//Designer Set GUI parameters
-	int padding = 10;
-	int titleHeight = 45;
-	int consoleHeight = 70;
-	int sliderWidth = 32;
-	int sliderHeight = 150;
-	int sliderLabelHeight = 25;
-	int numSliderRows = 2;
-	int footerHeight = 30;
-	int connectButtonWidth = 110;
-	int arrowButtonWidth = 20;
+    // Designer values.
+    int padding = 10;
+    int titleHeight = 45;
+    int consoleHeight = 70;
+    int sliderWidth = 32;
+    int sliderHeight = 150;
+    int sliderLabelHeight = 25;
+    int numSliderRows = 2;
+    int footerHeight = 30;
+    int connectButtonWidth = 110;
+    int arrowButtonWidth = 20;
 
-	//Fonts
-	//Font font_h1 = Font("Val", 50, Font::plain);
-	//Font font_h1 = Font("Raleway Thin", 50, Font::plain);
-	Font font_h1 = Font("Caviar Dreams", 40, Font::plain);
-	//Font font_h1 = Font("Lovelo Line", 50, Font::bold);
-	//Font font_h1 = Font("Bebas Neue Book", 50, Font::bold);
-	Font font_h2 = Font("Caviar Dreams", 25, Font::plain);
-	Font font_h3 = Font("Caviar Dreams", 20, Font::plain);
-	Font font_console = Font("Terminal", 16, Font::plain);
+    juce::Font fontH1 { juce::FontOptions { "Caviar Dreams", 40.0f, juce::Font::plain } };
+    juce::Font fontH2 { juce::FontOptions { "Caviar Dreams", 25.0f, juce::Font::plain } };
+    juce::Font fontH3 { juce::FontOptions { "Caviar Dreams", 20.0f, juce::Font::plain } };
+    juce::Font fontH4 { juce::FontOptions { "Caviar Dreams", 13.0f, juce::Font::plain } };
+    juce::Font fontConsole { juce::FontOptions { "Terminal", 16.0f, juce::Font::plain } };
 
-	//Colours
-	Colour backgroundColour = Colour(50, 50, 50);
-	Colour textColour = Colours::white;
-	Colour transparentTextColour = Colour((uint8)255, (uint8)255, (uint8)255, (uint8)200);
-	Colour consoleBackgroundColour = Colour(32, 32, 32);
-	Colour pluginFaceColours[NUMBER_COLORS] = { Colours::darkcyan, Colour(180, 10, 91), Colour(103, 65, 114), Colour(1, 50, 67), Colour(68, 108,179), Colour(30, 130, 76), Colour(150, 75, 45), Colour(165, 127, 38), Colour(98, 110, 110) };
+    juce::Colour backgroundColour = juce::Colour (50, 50, 50);
+    juce::Colour textColour = juce::Colours::white;
+    juce::Colour consoleBackgroundColour = juce::Colour (32, 32, 32);
+    juce::Colour pluginFaceColours[NUMBER_COLORS] = {
+        juce::Colours::darkcyan, juce::Colour (180, 10, 91), juce::Colour (103, 65, 114),
+        juce::Colour (1, 50, 67), juce::Colour (68, 108, 179), juce::Colour (30, 130, 76),
+        juce::Colour (150, 75, 45), juce::Colour (165, 127, 38), juce::Colour (98, 110, 110)
+    };
 
-	//Calculated GUI parameters
-	int numSliderColumns;
-	int width;
-	int height;
-	int consoleY;
-	int channelSelectorY;
-	int sliderLabel1Y;
-	int sliderRow1Y;
-	int sliderLabel2Y;
-	int sliderRow2Y;
-	int footerY;
-	int consoleWidth;
+    // Calculated values.
+    int numSliderColumns;
+    int width;
+    int height;
+    int consoleY;
+    int channelSelectorY;
+    int sliderLabel1Y;
+    int sliderRow1Y;
+    int sliderLabel2Y;
+    int sliderRow2Y;
+    int footerY;
+    int consoleWidth;
 
-	//Strings
-	String title = "  Garage Lights";
-	String footer = "Created By Saling To Mars";
-	String consoleNoDevices = "Found no or multiple devices. Please connect only 1 USB pro device.";
-	String console1Device = "Found a device!\nPress the connect button to attempt a connection! -->";
-	String consoleSuccessfulConnection = "USB Pro DMX Device connected successfully!\nFirmware Version: ";
-	String consoleUnsuccessfulConnection = "USB Pro DMX Device could not be connected.";
+    static juce::Colour colourFromHex (const juce::String& hex)
+    {
+        if (hex.length() != 6)
+            return {};
 
-	void drawBackground(Graphics& g, int _colourId) {
-		// (Our component is opaque, so we must completely fill the background with a solid colour)
-		g.fillAll(backgroundColour);
+        const auto red = static_cast<juce::uint8> (hex.substring (0, 2).getHexValue32());
+        const auto green = static_cast<juce::uint8> (hex.substring (2, 4).getHexValue32());
+        const auto blue = static_cast<juce::uint8> (hex.substring (4, 6).getHexValue32());
+        return juce::Colour::fromRGB (red, green, blue);
+    }
 
-		//Draw plugin faceplate background;
-		g.setColour(pluginFaceColours[_colourId]);
-		g.fillRoundedRectangle(0, titleHeight, width, height - titleHeight - footerHeight, padding);
+    int channelAt (juce::Point<int> position, int page) const
+    {
+        int row = -1;
 
-		//Draw console background
-		g.setColour(consoleBackgroundColour);
-		g.fillRoundedRectangle(padding * 2 + connectButtonWidth, consoleY, consoleWidth, consoleHeight, padding);
+        if (position.y >= sliderLabel1Y && position.y < sliderRow1Y)
+            row = 0;
+        else if (position.y >= sliderLabel2Y && position.y < sliderRow2Y)
+            row = 1;
+        else
+            return -1;
 
-		//Draw Dividing line
-		g.setColour(textColour);
-		g.drawLine(30, channelSelectorY + sliderLabelHeight / 2, width - 30, channelSelectorY + sliderLabelHeight / 2);
-		g.setColour(pluginFaceColours[_colourId]);
-		g.fillRect(width * 1 / 3, channelSelectorY, width / 3, sliderLabelHeight);
-		g.setColour(textColour);
-	}
+        if (position.x < padding)
+            return -1;
 
-	void drawStaticText(Graphics& g) {
-		//Draw Title Text
-		g.setColour(textColour);
-		g.setFont(font_h1);
-		g.drawFittedText(title, padding, 0, width - padding * 2, titleHeight, Justification::centredLeft, 1);
+        const int column = (position.x - padding) / (sliderWidth + padding);
+        const int right = padding + column * (sliderWidth + padding) + sliderWidth;
 
-		//Draw Footer Text
-		g.setFont(font_h2);
-		g.drawFittedText(footer, padding, footerY, width - padding * 2, footerHeight, Justification::centredRight, 1);
+        if (column < 0 || column >= numSliderColumns || position.x > right)
+            return -1;
 
-		//Draw Channel Title Text
-		g.drawFittedText("Channels", 0, channelSelectorY, width, sliderLabelHeight, Justification::centred, 1);
-	}
+        return (page - 1) * NUMBER_SLIDERS + row * numSliderColumns + column + 1;
+    }
 
-	void drawConsoleText(Graphics& g, String _consoleText) {
-		g.setFont(font_console);
-		g.drawFittedText(_consoleText, padding * 2 + connectButtonWidth, consoleY, consoleWidth, consoleHeight, Justification::centred, 1);
-	}
+    void drawBackground (juce::Graphics& g, int colourId) const
+    {
+        g.fillAll (backgroundColour);
 
-	void drawChannelLabels(Graphics& g, int _channelPage) {
-		int startingChannel = (_channelPage - 1) * 32 + 1;
-		int channelLabel = startingChannel;
-		g.setFont(font_h3);
+        const auto face = pluginFaceColours[juce::jlimit (0, NUMBER_COLORS - 1, colourId)];
 
-		for (int row = 0; row < numSliderRows; row++) {
+        g.setColour (face);
+        g.fillRoundedRectangle (0.0f, static_cast<float> (titleHeight),
+                                static_cast<float> (width),
+                                static_cast<float> (height - titleHeight - footerHeight),
+                                static_cast<float> (padding));
 
-			int yValue;
-			if (row == 0) { yValue = sliderLabel1Y; }
-			else { yValue = sliderLabel2Y; }
+        g.setColour (consoleBackgroundColour);
+        g.fillRoundedRectangle (static_cast<float> (padding * 2 + connectButtonWidth),
+                                static_cast<float> (consoleY),
+                                static_cast<float> (consoleWidth),
+                                static_cast<float> (consoleHeight),
+                                static_cast<float> (padding));
 
-			for (int column = 0; column < numSliderColumns; column++) {
+        g.setColour (textColour);
+        g.drawLine (30.0f, static_cast<float> (channelSelectorY + sliderLabelHeight / 2),
+                    static_cast<float> (width - 30),
+                    static_cast<float> (channelSelectorY + sliderLabelHeight / 2));
 
-				int xValue = padding * (column + 1) + sliderWidth * column;
+        g.setColour (face);
+        g.fillRect (width / 3, channelSelectorY, width / 3, sliderLabelHeight);
+        g.setColour (textColour);
+    }
 
-				g.setColour(textColour);
-				g.drawFittedText((String)channelLabel, xValue, yValue, sliderWidth, sliderLabelHeight, Justification::centred, 1);
-				g.setColour(Colour(255.0f, 255.0f, 255.0f, 0.2f));
-				g.fillRect(xValue, yValue + sliderLabelHeight, sliderWidth, sliderHeight);
+    void drawStaticText (juce::Graphics& g) const
+    {
+        g.setColour (textColour);
+        g.setFont (fontH1);
+        g.drawFittedText ("  Garage Lights", padding, 0, width - padding * 2,
+                          titleHeight, juce::Justification::centredLeft, 1);
 
-				++channelLabel;
-			}
-		}
-	}
+        g.setFont (fontH2);
+        g.drawFittedText ("Created By Saling To Mars", padding, footerY,
+                          width - padding * 2, footerHeight,
+                          juce::Justification::centredRight, 1);
 
-private:
+        g.drawFittedText ("Channels", 0, channelSelectorY, width,
+                          sliderLabelHeight, juce::Justification::centred, 1);
+    }
 
+    void drawConsoleText (juce::Graphics& g, const juce::String& text) const
+    {
+        g.setFont (fontConsole);
+        g.drawFittedText (text, padding * 2 + connectButtonWidth, consoleY,
+                          consoleWidth, consoleHeight, juce::Justification::centred, 1);
+    }
+
+    void drawChannelLabels (juce::Graphics& g, int page, const PatchData& patch) const
+    {
+        const int startingChannel = (page - 1) * NUMBER_SLIDERS + 1;
+
+        for (int row = 0; row < numSliderRows; ++row)
+        {
+            const int y = (row == 0) ? sliderLabel1Y : sliderLabel2Y;
+
+            for (int column = 0; column < numSliderColumns; ++column)
+            {
+                const int channel = startingChannel + row * numSliderColumns + column;
+                const int x = padding * (column + 1) + sliderWidth * column;
+                const auto info = patch.getChannel (channel);
+                const bool customised = ! info.label.isEmpty();
+
+                auto labelColour = textColour;
+
+                if (customised && info.colour.isNotEmpty())
+                    labelColour = colourFromHex (info.colour);
+
+                g.setColour (labelColour);
+                g.setFont (customised ? fontH4 : fontH3);
+                g.drawFittedText (customised ? info.label : juce::String (channel),
+                                  x, y, sliderWidth, sliderLabelHeight,
+                                  juce::Justification::centred, 1);
+
+                g.setColour (customised && info.colour.isNotEmpty()
+                                 ? colourFromHex (info.colour).withAlpha (0.22f)
+                                 : juce::Colours::white.withAlpha (0.2f));
+                g.fillRect (x, y + sliderLabelHeight, sliderWidth, sliderHeight);
+            }
+        }
+    }
 };
 
-//Create a custom LookAndFeel class to define custom button drawing methods.
-class MyLookAndFeel : public LookAndFeel_V4 {
+class MyLookAndFeel : public juce::LookAndFeel_V4
+{
 public:
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button,
+                               const juce::Colour& backgroundColour,
+                               bool shouldDrawButtonAsHighlighted,
+                               bool shouldDrawButtonAsDown) override
+    {
+        auto colour = backgroundColour;
 
-	void drawButtonBackground(Graphics& g, Button & button, const Colour &backgroundColour, bool isMouseOverButton, bool isButtonDown) override {
-		g.setColour(backgroundColour);
-		if (isMouseOverButton) {
-			g.setColour(Colour(150, 150, 150));
-		}
-		if (isButtonDown) {
-			g.setColour(Colour(0, 0, 0));
-		}
-		g.fillRect(button.getLocalBounds());
-	}
+        if (shouldDrawButtonAsHighlighted)
+            colour = juce::Colour (150, 150, 150);
 
-	void drawButtonText(Graphics& g, TextButton & button, bool isMouseOverButton, bool isButtonDown) override {
-		g.setColour(Colours::white);
-		g.setFont(Font("Terminal", 16, Font::plain));
-		g.drawFittedText(button.getButtonText(), button.getLocalBounds(), Justification::centred, 2);
-	}
+        if (shouldDrawButtonAsDown)
+            colour = juce::Colours::black;
 
-private:
+        g.setColour (colour);
+        g.fillRect (button.getLocalBounds());
+    }
 
+    void drawButtonText (juce::Graphics& g, juce::TextButton& button,
+                         bool /*shouldDrawButtonAsHighlighted*/,
+                         bool /*shouldDrawButtonAsDown*/) override
+    {
+        g.setColour (juce::Colours::white);
+        g.setFont (juce::FontOptions { "Terminal", 16.0f, juce::Font::plain });
+        g.drawFittedText (button.getButtonText(), button.getLocalBounds(),
+                          juce::Justification::centred, 2);
+    }
 };
