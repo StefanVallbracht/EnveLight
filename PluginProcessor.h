@@ -6,10 +6,12 @@
 #include <atomic>
 #include <memory>
 
+#include "DmxMix.h"
 #include "PatchData.h"
 #include "UsbDmxPro.h"
 
-class GarageLightsAudioProcessor : public juce::AudioProcessor
+class GarageLightsAudioProcessor : public juce::AudioProcessor,
+                                   private juce::AsyncUpdater
 {
 public:
     GarageLightsAudioProcessor();
@@ -46,18 +48,46 @@ public:
     PatchData& getPatch() noexcept { return patch; }
     UsbDmxPro& getUsbDmxPro() noexcept { return *usbDmxPro; }
 
+    // Called after anything in the patch changed. Rebuilds the DMX group
+    // mapping, publishes the new host parameter names and tells the editor.
+    void patchChanged();
+
+    void setChannelSolo (int channel, bool state);
+    void setChannelMute (int channel, bool state);
+    bool isChannelSolo (int channel) const noexcept;
+    bool isChannelMute (int channel) const noexcept;
+
+    juce::ChangeBroadcaster& getPatchBroadcaster() noexcept { return patchBroadcaster; }
+
     // UI state. Only touched on the message thread.
-    int channelPage = 1;
     int colourId = 0;
     std::atomic<bool> blackout { false };
 
 private:
-    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    juce::AudioProcessorValueTreeState parameters;
-    std::array<std::atomic<float>*, UsbDmxPro::dmxChannels> channelParams {};
-    std::unique_ptr<UsbDmxPro> usbDmxPro;
+    void handleAsyncUpdate() override;
+    void refreshGroupMapping();
+    void syncChannelPerformance();
+
+    static constexpr int numGroups = PatchData::maxGroups;
+
+    // The patch has to outlive the parameters because their host-visible names
+    // are derived from it during construction.
     PatchData patch;
+    juce::AudioProcessorValueTreeState parameters;
+
+    std::array<std::atomic<float>*, UsbDmxPro::dmxChannels> channelParams {};
+    std::array<std::atomic<float>*, numGroups> groupSoloParams {};
+    std::array<std::atomic<float>*, numGroups> groupMuteParams {};
+
+    std::array<std::atomic<bool>, UsbDmxPro::dmxChannels> channelSolo {};
+    std::array<std::atomic<bool>, UsbDmxPro::dmxChannels> channelMute {};
+    std::array<std::atomic<juce::uint8>, UsbDmxPro::dmxChannels> channelGroupSlot {};
+
+    DmxMixControls mixControls;
+    std::unique_ptr<UsbDmxPro> usbDmxPro;
+    juce::ChangeBroadcaster patchBroadcaster;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GarageLightsAudioProcessor)
 };

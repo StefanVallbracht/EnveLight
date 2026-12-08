@@ -55,7 +55,29 @@ Only VST3 and Standalone are built. VST2/AAX are intentionally not part of this
 CMake configuration. If you use Visual Studio 2022, change the preset generator
 to `Visual Studio 17 2022`.
 
-## Patch editor
+## Interface
+
+The editor window is freely resizable (default `910 x 760`, minimum `760 x 560`)
+and scrolls in both directions. The title and footer use the embedded
+`Resources/airman.ttf` font, so it does not need to be installed on the system.
+
+- Channels without a group flow in a responsive grid at the top of the canvas.
+- The **Group** field of the patch editor creates fixture groups automatically.
+  Each group becomes a movable box, and its name is shown in the box header.
+- Drag a group box by its header. Right-click or double-click the header to open
+  the colour dialog for the group background. Use the `-`/`+` button to collapse
+  or expand it. Group position, colour and collapse state are saved with the
+  project.
+- Every channel strip has `S` (solo) and `M` (mute) buttons. Group headers have
+  the same pair. Group solo/mute are host-automatable parameters; channel solo/
+  mute are UI state stored in the plugin state (they are deliberately not
+  exported to patch JSON).
+- Effective state is `solo = channel solo || group solo` and
+  `mute = channel mute || group mute`. If any effective solo is active, only
+  soloed channels receive output. Mute always wins over solo.
+- The **Hide unpatched** toggle hides every channel without a patch label.
+- **Export JSON** and **Import JSON** sit next to **Patch** in the toolbar and
+  exchange the whole patch.
 
 Click a channel label (or the **Patch** button) to edit the metadata for a DMX
 channel:
@@ -63,16 +85,25 @@ channel:
 - channel label
 - fixture name
 - fixture group
-- colour swatch
+- title colour (palette quick pick plus a full colour dialog)
+- brightness-bar outline colour (full colour dialog)
 - free-form notes
 
-The **Export JSON** and **Import JSON** buttons in the patch overlay exchange
-the whole patch. The JSON format is:
+The colour dialog provides a colour field, a hex field (6 or 8 digits, alpha
+allowed) and RGBA inputs. If a title colour becomes unreadable against its
+background, the title falls back to the default text colour. Group text
+automatically switches between light and dark for the chosen background.
+
+Fields show placeholder text until you type. Patch data is stored in the plugin
+state (the same state that contains the DMX parameters), so it is saved and
+restored with the DAW project.
+
+### Patch JSON
 
 ```json
 {
   "format": "garage-lights-patch",
-  "version": 1,
+  "version": 2,
   "channels": [
     {
       "channel": 1,
@@ -80,19 +111,46 @@ the whole patch. The JSON format is:
       "fixture": "PAR 64",
       "group": "Front",
       "colour": "446CB3",
+      "outlineColour": "B40A5B",
       "notes": ""
+    }
+  ],
+  "groups": [
+    {
+      "name": "Front",
+      "x": 240,
+      "y": 120,
+      "backgroundColour": "013243",
+      "collapsed": false
     }
   ]
 }
 ```
 
-Patch data is stored in the plugin state (the same state that contains the
-512 DMX parameters), so it is saved and restored with the DAW project.
+Version 1 files remain importable; they simply have no `groups` array and no
+`outlineColour`. Solo/mute state is never written to JSON.
+
+## Host parameters and Ableton Live
+
+The plugin exposes 576 host parameters: the legacy channel levels `1`..`512`
+plus `g<1..32>s` and `g<1..32>m` for group solo/mute. Their host-visible names
+follow the patch labels, so Ableton Live and other DAWs show the channel names
+instead of `Channel 1`, `Channel 2`, ....
+
+Two host limits are worth knowing:
+
+- Ableton Live's **Configure** view only lists the first 128 parameters. The
+  rest are still automatable and visible in other parameter views.
+- Some hosts refresh parameter names only when the plugin or the Live set is
+  reloaded. Rename channels while no important automation is being recorded,
+  then reload the set if the old names linger.
+
 
 ## Tests
 
-`PatchData` has a small console test suite for the ValueTree and JSON
-round-trips. Tests are opt-in so a normal plugin build stays fast:
+`PatchData` and the DMX solo/mute mixer have small console test suites for JSON,
+ValueTree and mix-rule regressions. Tests are opt-in so a normal plugin build
+stays fast:
 
 ```powershell
 cmake --preset windows-x64-release-tests
@@ -123,9 +181,9 @@ ctest --preset windows-x64-release-tests
 - **Patch labels are not restored**
   The patch is part of the plugin state. Make sure the host actually saves and
   reloads plugin state, and not only the DAW project's automation.
-- **Custom fonts look different**
-  The UI requests `Caviar Dreams` and `Terminal`. JUCE falls back to a default
-  font when they are not installed; this does not affect functionality.
+- **Title/footer font looks different**
+  The title and footer always use the embedded `Resources/airman.ttf`, which is
+  compiled into the binary. Other UI text uses JUCE's default sans-serif font.
 
 ## Licensing note
 
@@ -136,3 +194,9 @@ how the combined work may be distributed. **A commercial JUCE licence may be
 required** if you distribute binaries outside the scope of the AGPLv3. This is
 not legal advice; review the JUCE 9 End User Licence Agreement and the GPL/AGPL
 texts, or obtain legal advice, before distributing a build.
+
+The embedded title/footer font `Resources/airman.ttf` is distributed by the
+original project author. Its licence file is not currently checked in; add the
+font's licence text and the required credit to `Resources` before distributing
+binaries.
+

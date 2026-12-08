@@ -4,6 +4,7 @@
 #include <juce_data_structures/juce_data_structures.h>
 
 #include <array>
+#include <vector>
 
 // Non-automation metadata for the 512 DMX channels. The values themselves live
 // in the APVTS parameters; this class only stores labels, grouping and colours.
@@ -11,20 +12,41 @@ class PatchData
 {
 public:
     static constexpr int numChannels = 512;
+    static constexpr int maxGroups = 32;
 
     struct ChannelInfo
     {
         juce::String label;
         juce::String fixture;
         juce::String group;
-        juce::String colour; // "" or 6-digit RRGGBB
+        juce::String colour;        // "" or RRGGBB / RRGGBBAA title colour
+        juce::String outlineColour; // "" or RRGGBB / RRGGBBAA fader frame colour
         juce::String notes;
+
+        // Performance state. Stored in the plugin state, but never exported to
+        // the patch JSON, because it describes the show, not the patch.
+        bool solo = false;
+        bool mute = false;
+
+        bool hasMetadata() const noexcept
+        {
+            return label.isNotEmpty() || fixture.isNotEmpty() || group.isNotEmpty()
+                || colour.isNotEmpty() || outlineColour.isNotEmpty() || notes.isNotEmpty();
+        }
 
         bool isEmpty() const noexcept
         {
-            return label.isEmpty() && fixture.isEmpty() && group.isEmpty()
-                && colour.isEmpty() && notes.isEmpty();
+            return ! hasMetadata() && ! solo && ! mute;
         }
+    };
+
+    struct GroupInfo
+    {
+        juce::String name;
+        int x = -1; // -1 means "not positioned yet"
+        int y = -1;
+        juce::String backgroundColour; // "" or RRGGBB / RRGGBBAA
+        bool collapsed = false;
     };
 
     PatchData();
@@ -33,6 +55,16 @@ public:
     void setChannel (int channel, const ChannelInfo& info);
     void clearChannel (int channel);
     void clearAll();
+
+    int getNumGroups() const noexcept { return static_cast<int> (groups.size()); }
+    const std::vector<GroupInfo>& getGroups() const noexcept { return groups; }
+
+    GroupInfo* findGroup (const juce::String& name) noexcept;
+    const GroupInfo* findGroup (const juce::String& name) const noexcept;
+    GroupInfo* createGroup (const juce::String& name);
+    bool renameGroup (const juce::String& oldName, const juce::String& newName);
+    void touchGroup (const GroupInfo& info);
+    juce::StringArray getGroupNames() const;
 
     juce::ValueTree toValueTree() const;
     void fromValueTree (const juce::ValueTree& tree);
@@ -43,6 +75,14 @@ public:
     static juce::StringArray getColourNames();
     static juce::StringArray getColourHexes();
 
+    // String helpers shared by the colour dialog and tests. They only deal
+    // with hex text, so PatchData stays independent of juce_graphics.
+    static juce::String normaliseColourHex (const juce::String& hex);
+    static bool isValidColourHex (const juce::String& hex);
+
 private:
+    void ensureGroup (const juce::String& name);
+
     std::array<ChannelInfo, numChannels> channels {};
+    std::vector<GroupInfo> groups;
 };

@@ -3,53 +3,71 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-#include <array>
+#include <functional>
 #include <memory>
 
+#include "ColourEditorDialog.h"
+#include "FixtureCanvas.h"
 #include "GuiParams.h"
 #include "PatchEditor.h"
 #include "PluginProcessor.h"
 
 class GarageLightsAudioProcessorEditor : public juce::AudioProcessorEditor,
-                                         private juce::Button::Listener
+                                         private juce::ChangeListener
 {
 public:
-    explicit GarageLightsAudioProcessorEditor (GarageLightsAudioProcessor& p,
-                                               juce::AudioProcessorValueTreeState& vts);
+    GarageLightsAudioProcessorEditor (GarageLightsAudioProcessor& p,
+                                      juce::AudioProcessorValueTreeState& vts);
     ~GarageLightsAudioProcessorEditor() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
-    void mouseDown (const juce::MouseEvent& event) override;
 
 private:
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    void changeListenerCallback (juce::ChangeBroadcaster* source) override;
 
-    void buttonClicked (juce::Button* button) override;
-    void pageChange (int direction);
     void updateConnectionStatus();
     void openPatchEditor (int channel);
+    void togglePatchEditor();
+    void editGroupColour (const juce::String& groupName);
+    void showColourDialog (const juce::String& heading,
+                           juce::Colour initial,
+                           juce::Colour fallback,
+                           std::function<void (juce::Colour)> onAccept);
+    void exportJson();
+    void importJson();
 
     GarageLightsAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
 
     GuiParams gp;
     MyLookAndFeel myLookAndFeel;
+    juce::Typeface::Ptr airmanTypeface;
 
-    std::array<juce::Slider, NUMBER_CHANNELS> dmxLevelSlider;
-    std::array<std::unique_ptr<SliderAttachment>, NUMBER_CHANNELS> dmxLevelSliderAttachment;
+    juce::Viewport viewport;
+    FixtureCanvas canvas;
 
+    juce::TextButton patchButton { "Patch" };
+    juce::TextButton hideUnpatchedButton { "Hide unpatched" };
+    juce::TextButton exportButton { "Export JSON" };
+    juce::TextButton importButton { "Import JSON" };
     juce::TextButton connectUsbButton { "Connect USB" };
     juce::TextButton disconnectButton { "Disconnect" };
     juce::TextButton blackoutButton { "Blackout" };
-    juce::TextButton patchButton { "Patch" };
-    juce::ArrowButton pageRightButton { "pageRightButton", 0.0f, juce::Colours::white };
-    juce::ArrowButton pageLeftButton { "pageLeftButton", 0.5f, juce::Colours::white };
-    juce::OwnedArray<juce::ShapeButton> colorSelectButtons;
 
     PatchEditor patchEditor;
+    ColourEditorDialog colourDialog;
+
+    juce::Rectangle<int> titleArea;
+    juce::Rectangle<int> toolbarArea;
+    juce::Rectangle<int> consoleArea;
+    juce::Rectangle<int> footerArea;
+
     juce::String consoleText;
     bool connectAttempt = false;
+    int lastPatchChannel = 1;
+
+    std::unique_ptr<juce::FileChooser> fileChooser;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GarageLightsAudioProcessorEditor)
 };

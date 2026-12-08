@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "pro_driver.h"
+#include "DmxMix.h"
 
 #include <array>
 #include <atomic>
@@ -17,8 +18,9 @@ public:
 
     using ChannelParams = std::array<std::atomic<float>*, dmxChannels>;
 
-    UsbDmxPro (const ChannelParams& params, const std::atomic<bool>& blackoutFlag)
-        : channelParams (params), blackout (blackoutFlag)
+    UsbDmxPro (const ChannelParams& params, const DmxMixControls& controls,
+               const std::atomic<bool>& blackoutFlag)
+        : channelParams (params), mixControls (controls), blackout (blackoutFlag)
     {
         myDmx.fill (0);
         blackoutDmx.fill (0);
@@ -128,16 +130,9 @@ private:
         if (! connected.load())
             return;
 
-        // Poll the APVTS atomics so automation changes are picked up without a listener.
-        for (int channel = 1; channel <= dmxChannels; ++channel)
-        {
-            const auto* raw = channelParams[static_cast<size_t> (channel - 1)];
-
-            if (raw != nullptr)
-                myDmx[static_cast<size_t> (channel)] =
-                    static_cast<juce::uint8> (juce::jlimit (0.0f, 255.0f, raw->load()));
-        }
-
+        // Poll the APVTS atomics and the patch-derived solo/mute atomics so
+        // automation changes are picked up without a listener.
+        mixDmxChannels (channelParams, mixControls, myDmx);
         sendDmx();
     }
 
@@ -261,6 +256,7 @@ private:
     }
 
     const ChannelParams& channelParams;
+    DmxMixControls mixControls;
     const std::atomic<bool>& blackout;
 
     FT_HANDLE deviceHandle = nullptr;

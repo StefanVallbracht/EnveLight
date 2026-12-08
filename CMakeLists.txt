@@ -27,18 +27,34 @@ juce_add_plugin(GarageLights
 
 target_compile_features(GarageLights PRIVATE cxx_std_20)
 
+juce_add_binary_data(GarageLightsBinaryData
+    SOURCES
+        Resources/airman.ttf
+)
+
 target_sources(GarageLights
     PRIVATE
         PluginProcessor.cpp
         PluginEditor.cpp
         PatchData.cpp
         PatchEditor.cpp
+        ColourEditorDialog.cpp
+        ChannelStrip.cpp
+        FixtureBox.cpp
+        FixtureCanvas.cpp
         UsbDmxPro.h
+        DmxMix.h
+        ParameterNames.h
+        ColourUtils.h
         GuiParams.h
         PluginProcessor.h
         PluginEditor.h
         PatchData.h
         PatchEditor.h
+        ColourEditorDialog.h
+        ChannelStrip.h
+        FixtureBox.h
+        FixtureCanvas.h
 )
 
 target_compile_definitions(GarageLights
@@ -70,6 +86,7 @@ endif()
 
 target_link_libraries(GarageLights
     PRIVATE
+        GarageLightsBinaryData
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra
@@ -108,4 +125,31 @@ if(GARAGE_LIGHTS_BUILD_TESTS)
     )
 
     add_test(NAME PatchDataTests COMMAND GarageLightsTests)
+
+    juce_add_console_app(GarageLightsDmxMixTests
+        PRODUCT_NAME "Garage Lights DMX Mix Tests"
+        NEEDS_WEB_BROWSER FALSE
+        NEEDS_CURL FALSE
+    )
+
+    target_sources(GarageLightsDmxMixTests
+        PRIVATE
+            Tests/DmxMixTests.cpp
+    )
+
+    target_compile_definitions(GarageLightsDmxMixTests
+        PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+    )
+
+    target_link_libraries(GarageLightsDmxMixTests
+        PRIVATE
+            juce::juce_core
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags
+    )
+
+    add_test(NAME DmxMixTests COMMAND GarageLightsDmxMixTests)
 endif()

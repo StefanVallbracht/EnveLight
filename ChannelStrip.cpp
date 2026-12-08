@@ -1,0 +1,135 @@
+#include "ChannelStrip.h"
+
+ChannelStrip::ChannelStrip (GarageLightsAudioProcessor& processorToUse,
+                            juce::AudioProcessorValueTreeState& valueTreeState,
+                            int channelToUse)
+    : processor (processorToUse),
+      patch (processorToUse.getPatch()),
+      channel (channelToUse)
+{
+    slider.setSliderStyle (juce::Slider::LinearBarVertical);
+    slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    slider.setColour (juce::Slider::backgroundColourId, juce::Colour (0x40000000));
+    slider.setColour (juce::Slider::trackColourId, juce::Colour (0x66000000));
+    slider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
+    slider.setPopupDisplayEnabled (false, false, nullptr);
+    addAndMakeVisible (slider);
+
+    sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        valueTreeState, juce::String (channel), slider);
+
+    soloButton.setClickingTogglesState (true);
+    muteButton.setClickingTogglesState (true);
+    soloButton.setTooltip ("Solo: only soloed channels and groups are sent to DMX");
+    muteButton.setTooltip ("Mute: this channel is not sent to DMX");
+
+    soloButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2b3131));
+    soloButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0ae32));
+    soloButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcfd8d8));
+    soloButton.setColour (juce::TextButton::textColourOnId, juce::Colour (0xff141414));
+
+    muteButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2b3131));
+    muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd34b4b));
+    muteButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcfd8d8));
+    muteButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+
+    addAndMakeVisible (soloButton);
+    addAndMakeVisible (muteButton);
+
+    soloButton.onClick = [this]
+    {
+        processor.setChannelSolo (channel, soloButton.getToggleState());
+    };
+
+    muteButton.onClick = [this]
+    {
+        processor.setChannelMute (channel, muteButton.getToggleState());
+    };
+
+    refresh();
+}
+
+ChannelStrip::~ChannelStrip() = default;
+
+void ChannelStrip::setBackdropColour (juce::Colour newBackdrop)
+{
+    backdrop = newBackdrop;
+    refresh();
+}
+
+void ChannelStrip::refresh()
+{
+    const auto& info = patch.getChannel (channel);
+
+    const auto defaultText = juce::Colours::white;
+    const auto requested = ColourUtils::fromHex (info.colour, defaultText);
+    titleColour = ColourUtils::ensureReadable (requested, backdrop, defaultText, 3.0f);
+
+    outlineColour = info.outlineColour.isNotEmpty()
+                      ? ColourUtils::fromHex (info.outlineColour, titleColour.withAlpha (0.6f))
+                      : titleColour.withAlpha (0.55f);
+
+    slider.setColour (juce::Slider::thumbColourId, titleColour);
+
+    updateButtonsFromProcessor();
+    repaint();
+}
+
+void ChannelStrip::updateButtonsFromProcessor()
+{
+    soloButton.setToggleState (processor.isChannelSolo (channel),
+                               juce::dontSendNotification);
+    muteButton.setToggleState (processor.isChannelMute (channel),
+                               juce::dontSendNotification);
+}
+
+void ChannelStrip::paint (juce::Graphics& g)
+{
+    const auto& info = patch.getChannel (channel);
+
+    auto area = getLocalBounds();
+
+    // Card background, slightly darker than the surrounding fixture box.
+    g.setColour (backdrop.darker (0.25f).withAlpha (0.55f));
+    g.fillRoundedRectangle (area.toFloat(), 4.0f);
+
+    auto titleArea = area.removeFromTop (titleHeight);
+
+    g.setColour (titleColour);
+    g.setFont (juce::FontOptions { 11.0f, juce::Font::bold });
+
+    const auto label = info.label.isNotEmpty() ? info.label
+                                               : "Ch " + juce::String (channel);
+    g.drawFittedText (label, titleArea.reduced (2, 0),
+                      juce::Justification::centred, 2);
+
+    // Frame around the brightness bar.
+    if (slider.getWidth() > 0 && slider.getHeight() > 0)
+    {
+        const auto frame = slider.getBounds().toFloat().expanded (1.0f);
+        g.setColour (outlineColour);
+        g.drawRoundedRectangle (frame, 3.0f, 1.0f);
+    }
+}
+
+void ChannelStrip::resized()
+{
+    auto area = getLocalBounds();
+
+    area.removeFromTop (titleHeight);
+    auto buttonRow = area.removeFromTop (buttonHeight);
+
+    const int buttonWidth = (buttonRow.getWidth() - 3) / 2;
+    soloButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
+    buttonRow.removeFromLeft (3);
+    muteButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
+
+    area.removeFromTop (4);
+    slider.setBounds (area.reduced (2, 1));
+}
+
+void ChannelStrip::mouseDown (const juce::MouseEvent& event)
+{
+    if (event.y < titleHeight && onOpenPatch != nullptr)
+        onOpenPatch (channel);
+}

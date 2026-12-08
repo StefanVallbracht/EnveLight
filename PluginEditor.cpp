@@ -1,208 +1,173 @@
 #include "PluginEditor.h"
 
+#include <BinaryData.h>
+
+#include "ColourUtils.h"
+
 GarageLightsAudioProcessorEditor::GarageLightsAudioProcessorEditor (
         GarageLightsAudioProcessor& p, juce::AudioProcessorValueTreeState& vts)
     : juce::AudioProcessorEditor (&p),
       processor (p),
       valueTreeState (vts),
-      patchEditor (processor.getPatch())
+      canvas (p, vts),
+      patchEditor (p.getPatch(),
+                   [this] (const juce::String& heading,
+                           juce::Colour initial,
+                           juce::Colour fallback,
+                           std::function<void (juce::Colour)> onAccept)
+                   {
+                       showColourDialog (heading, initial, fallback, std::move (onAccept));
+                   },
+                   [this] { processor.patchChanged(); })
 {
-    setSize (gp.width, gp.height);
     setLookAndFeel (&myLookAndFeel);
+    setResizable (true, true);
+    setResizeLimits (760, 560, 4096, 4096);
+    setSize (910, 760);
 
-    addAndMakeVisible (connectUsbButton);
-    connectUsbButton.setBounds (gp.consoleWidth + gp.padding * 3 + gp.connectButtonWidth,
-                                 gp.consoleY, gp.connectButtonWidth,
-                                 (gp.consoleHeight - gp.padding) / 2);
-    connectUsbButton.addListener (this);
+    airmanTypeface = juce::Typeface::createSystemTypefaceFor (BinaryData::airman_ttf,
+                                                              BinaryData::airman_ttfSize);
 
-    addAndMakeVisible (disconnectButton);
-    disconnectButton.setBounds (gp.consoleWidth + gp.padding * 3 + gp.connectButtonWidth,
-                                 gp.consoleY + (gp.consoleHeight + gp.padding) / 2,
-                                 gp.connectButtonWidth,
-                                 (gp.consoleHeight - gp.padding) / 2);
-    disconnectButton.addListener (this);
-
-    addAndMakeVisible (blackoutButton);
-    blackoutButton.setBounds (gp.padding, gp.consoleY,
-                               gp.connectButtonWidth, gp.consoleHeight);
-    blackoutButton.addListener (this);
-
-    addAndMakeVisible (patchButton);
-    patchButton.setBounds (gp.width - gp.padding - 90, gp.channelSelectorY,
-                            90, gp.sliderLabelHeight);
-    patchButton.addListener (this);
-
-    addAndMakeVisible (pageLeftButton);
-    pageLeftButton.setSize (gp.arrowButtonWidth, gp.arrowButtonWidth);
-    pageLeftButton.setBounds (gp.width * 23 / 60 - gp.arrowButtonWidth / 2,
-                               gp.channelSelectorY + gp.sliderLabelHeight / 2 - gp.arrowButtonWidth / 2,
-                               gp.arrowButtonWidth, gp.arrowButtonWidth);
-    pageLeftButton.addListener (this);
-
-    addAndMakeVisible (pageRightButton);
-    pageRightButton.setSize (gp.arrowButtonWidth, gp.arrowButtonWidth);
-    pageRightButton.setBounds (gp.width * 37 / 60 - gp.arrowButtonWidth / 2,
-                                gp.channelSelectorY + gp.sliderLabelHeight / 2 - gp.arrowButtonWidth / 2,
-                                gp.arrowButtonWidth, gp.arrowButtonWidth);
-    pageRightButton.addListener (this);
-
-    juce::Path square;
-    square.addRectangle (0.0f, 0.0f, static_cast<float> (gp.arrowButtonWidth),
-                         static_cast<float> (gp.arrowButtonWidth));
-
-    for (int i = 0; i < NUMBER_COLORS; ++i)
+    if (airmanTypeface != nullptr)
     {
-        auto* button = new juce::ShapeButton ("colour" + juce::String (i),
-                                              gp.pluginFaceColours[i],
-                                              gp.pluginFaceColours[i],
-                                              gp.pluginFaceColours[i]);
-        colorSelectButtons.add (button);
+        const juce::FontOptions options (airmanTypeface);
+        gp.fontTitle = juce::Font (options.withHeight (46.0f));
+        gp.fontFooter = juce::Font (options.withHeight (18.0f));
+    }
+
+    addAndMakeVisible (viewport);
+    viewport.setViewedComponent (&canvas, false);
+    viewport.setScrollBarsShown (true, true);
+    viewport.setScrollBarThickness (12);
+
+    canvas.onOpenPatch = [this] (int channel) { openPatchEditor (channel); };
+    canvas.onEditGroupColour = [this] (const juce::String& name) { editGroupColour (name); };
+
+    for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
+                          &connectUsbButton, &disconnectButton, &blackoutButton })
         addAndMakeVisible (button);
-        button->setShape (square, true, true, true);
-        button->addListener (this);
 
-        const int x = gp.width - gp.padding * (NUMBER_COLORS + 1)
-                    - gp.arrowButtonWidth * NUMBER_COLORS
-                    + gp.arrowButtonWidth * i + gp.padding * i;
-        button->setBounds (x, gp.titleHeight / 2 - gp.arrowButtonWidth / 2,
-                           gp.arrowButtonWidth, gp.arrowButtonWidth);
-    }
+    hideUnpatchedButton.setClickingTogglesState (true);
+    hideUnpatchedButton.setTooltip ("Hide channels that have no patch label");
+    hideUnpatchedButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff446CB3));
+    hideUnpatchedButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
 
-    for (int slider = 0; slider < NUMBER_CHANNELS; ++slider)
+    blackoutButton.setClickingTogglesState (true);
+    blackoutButton.setTooltip ("Send zero to every DMX channel");
+    blackoutButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd34b4b));
+    blackoutButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+
+    patchButton.onClick = [this] { togglePatchEditor(); };
+    hideUnpatchedButton.onClick = [this]
     {
-        addChildComponent (dmxLevelSlider[static_cast<size_t> (slider)]);
-        dmxLevelSlider[static_cast<size_t> (slider)].setSliderStyle (
-            juce::Slider::LinearBarVertical);
-        dmxLevelSlider[static_cast<size_t> (slider)].setTextBoxStyle (
-            juce::Slider::NoTextBox, false, 0, 0);
+        canvas.setHideUnpatched (hideUnpatchedButton.getToggleState());
+    };
+    exportButton.onClick = [this] { exportJson(); };
+    importButton.onClick = [this] { importJson(); };
+    connectUsbButton.onClick = [this]
+    {
+        auto& usb = processor.getUsbDmxPro();
 
-        dmxLevelSliderAttachment[static_cast<size_t> (slider)] =
-            std::make_unique<SliderAttachment> (
-                valueTreeState, juce::String (slider + 1),
-                dmxLevelSlider[static_cast<size_t> (slider)]);
-
-        const int x = gp.padding * (slider % 16 + 1) + gp.sliderWidth * (slider % 16);
-        const int y = (slider % 32 < gp.numSliderColumns) ? gp.sliderRow1Y : gp.sliderRow2Y;
-        dmxLevelSlider[static_cast<size_t> (slider)].setBounds (
-            x, y, gp.sliderWidth, gp.sliderHeight);
-    }
+        if (! usb.isConnected())
+        {
+            usb.connect();
+            connectAttempt = true;
+            repaint();
+        }
+    };
+    disconnectButton.onClick = [this]
+    {
+        processor.getUsbDmxPro().disconnect();
+        connectAttempt = false;
+        repaint();
+    };
+    blackoutButton.onClick = [this]
+    {
+        processor.blackout.store (blackoutButton.getToggleState());
+    };
 
     addChildComponent (patchEditor);
-    pageChange (0);
+    addChildComponent (colourDialog);
+    colourDialog.setSize (380, 430);
+
+    processor.getPatchBroadcaster().addChangeListener (this);
+
+    canvas.rebuild();
+    updateConnectionStatus();
     resized();
 }
 
 GarageLightsAudioProcessorEditor::~GarageLightsAudioProcessorEditor()
 {
+    processor.getPatchBroadcaster().removeChangeListener (this);
     setLookAndFeel (nullptr);
-    connectUsbButton.removeListener (this);
-    disconnectButton.removeListener (this);
-    blackoutButton.removeListener (this);
-    patchButton.removeListener (this);
-    pageLeftButton.removeListener (this);
-    pageRightButton.removeListener (this);
-
-    for (auto* button : colorSelectButtons)
-        button->removeListener (this);
 }
 
 void GarageLightsAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    gp.drawBackground (g, processor.colourId);
-    gp.drawStaticText (g);
+    g.fillAll (gp.windowBackground);
+
     updateConnectionStatus();
-    gp.drawConsoleText (g, consoleText);
-    gp.drawChannelLabels (g, processor.channelPage, processor.getPatch());
+
+    gp.drawTitle (g, titleArea.reduced (14, 0), "Garage Lights 2");
+    gp.drawConsoleText (g, consoleArea, consoleText);
+    gp.drawFooter (g, footerArea.reduced (14, 0));
 }
 
 void GarageLightsAudioProcessorEditor::resized()
 {
-    patchEditor.setBounds ((getWidth() - patchEditor.getWidth()) / 2,
-                           (getHeight() - patchEditor.getHeight()) / 2,
+    auto area = getLocalBounds();
+
+    titleArea = area.removeFromTop (76);
+    toolbarArea = area.removeFromTop (74);
+    footerArea = area.removeFromBottom (34);
+
+    auto bar = toolbarArea.reduced (12, 6);
+
+    auto firstRow = bar.removeFromTop (28);
+    patchButton.setBounds (firstRow.removeFromLeft (80));
+    firstRow.removeFromLeft (8);
+    hideUnpatchedButton.setBounds (firstRow.removeFromLeft (132));
+    firstRow.removeFromLeft (8);
+    exportButton.setBounds (firstRow.removeFromLeft (108));
+    firstRow.removeFromLeft (8);
+    importButton.setBounds (firstRow.removeFromLeft (108));
+
+    bar.removeFromTop (6);
+
+    auto secondRow = bar.removeFromTop (28);
+    connectUsbButton.setBounds (secondRow.removeFromLeft (118));
+    secondRow.removeFromLeft (8);
+    disconnectButton.setBounds (secondRow.removeFromLeft (102));
+    secondRow.removeFromLeft (8);
+    blackoutButton.setBounds (secondRow.removeFromLeft (96));
+    secondRow.removeFromLeft (10);
+    consoleArea = secondRow;
+
+    viewport.setBounds (area.reduced (12, 4));
+    canvas.setAvailableWidth (viewport.getMaximumVisibleWidth());
+
+    const auto centreX = [this] (const juce::Component& component)
+    {
+        return (getWidth() - component.getWidth()) / 2;
+    };
+    const auto centreY = [this] (const juce::Component& component)
+    {
+        return (getHeight() - component.getHeight()) / 2;
+    };
+
+    patchEditor.setBounds (centreX (patchEditor), centreY (patchEditor),
                            patchEditor.getWidth(), patchEditor.getHeight());
+    colourDialog.setBounds (centreX (colourDialog), centreY (colourDialog),
+                            colourDialog.getWidth(), colourDialog.getHeight());
 }
 
-void GarageLightsAudioProcessorEditor::buttonClicked (juce::Button* button)
+void GarageLightsAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
-    auto& usb = processor.getUsbDmxPro();
-
-    if (button == &connectUsbButton)
-    {
-        if (! usb.isConnected())
-        {
-            usb.connect();
-            connectAttempt = true;
-        }
-    }
-    else if (button == &disconnectButton)
-    {
-        usb.disconnect();
-        connectAttempt = false;
-    }
-    else if (button == &pageLeftButton)
-    {
-        pageChange (-1);
-    }
-    else if (button == &pageRightButton)
-    {
-        pageChange (1);
-    }
-    else if (button == &blackoutButton)
-    {
-        const bool nowBlackout = ! blackoutButton.getToggleState();
-        blackoutButton.setToggleState (nowBlackout, juce::dontSendNotification);
-        processor.blackout.store (nowBlackout);
-    }
-    else if (button == &patchButton)
-    {
-        if (patchEditor.isVisible())
-            patchEditor.setVisible (false);
-        else
-            openPatchEditor ((processor.channelPage - 1) * NUMBER_SLIDERS + 1);
-    }
-    else
-    {
-        for (int i = 0; i < NUMBER_COLORS; ++i)
-        {
-            if (button == colorSelectButtons[i])
-                processor.colourId = i;
-        }
-    }
-
-    repaint();
-}
-
-void GarageLightsAudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
-{
-    if (patchEditor.isVisible() && patchEditor.getBounds().contains (event.getPosition()))
+    if (source != &processor.getPatchBroadcaster())
         return;
 
-    const int channel = gp.channelAt (event.getPosition(), processor.channelPage);
-
-    if (channel > 0)
-        openPatchEditor (channel);
-}
-
-void GarageLightsAudioProcessorEditor::pageChange (int direction)
-{
-    const int oldStart = (processor.channelPage - 1) * NUMBER_SLIDERS + 1;
-
-    for (int channel = oldStart; channel < oldStart + NUMBER_SLIDERS; ++channel)
-        dmxLevelSlider[static_cast<size_t> (channel - 1)].setVisible (false);
-
-    processor.channelPage += direction;
-
-    if (processor.channelPage < 1)
-        processor.channelPage = 16;
-    else if (processor.channelPage > 16)
-        processor.channelPage = 1;
-
-    const int newStart = (processor.channelPage - 1) * NUMBER_SLIDERS + 1;
-
-    for (int channel = newStart; channel < newStart + NUMBER_SLIDERS; ++channel)
-        dmxLevelSlider[static_cast<size_t> (channel - 1)].setVisible (true);
-
+    canvas.rebuild();
     repaint();
 }
 
@@ -215,7 +180,7 @@ void GarageLightsAudioProcessorEditor::updateConnectionStatus()
         if (usb.isConnected())
             connectUsbButton.setButtonText ("Connected");
         else
-            consoleText = "Connection failed.\nMake sure you have an Enttec DMX USB Pro compatible device.\nTry disconnecting, then connecting again.";
+            consoleText = "Connection failed. Check the Enttec DMX USB Pro device and its FTDI driver.";
     }
 
     connectAttempt = false;
@@ -228,25 +193,152 @@ void GarageLightsAudioProcessorEditor::updateConnectionStatus()
     else if (usb.getDeviceCount() == 0)
     {
         connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection.\nCould not find any compatible devices.\nConnect a USB DMX Pro compatible device and retry.\nMake sure the FTDI driver is installed.";
+        consoleText = "No connection. Connect a USB DMX Pro compatible device and retry.";
     }
     else if (usb.getDeviceCount() == 1)
     {
         connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection.\nFound a compatible device!\nClick 'Connect USB' to attempt connection.";
+        consoleText = "No connection. Found a compatible device - click Connect USB.";
     }
     else
     {
         connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection.\nFound " + juce::String (usb.getDeviceCount())
-                    + " compatible devices.\nDisconnect all devices except the one you wish to use.";
+        consoleText = "No connection. Found " + juce::String (usb.getDeviceCount())
+                    + " devices; disconnect all but one.";
     }
 }
 
 void GarageLightsAudioProcessorEditor::openPatchEditor (int channel)
 {
-    patchEditor.setChannel (channel);
+    lastPatchChannel = juce::jlimit (1, PatchData::numChannels, channel);
+    patchEditor.setChannel (lastPatchChannel);
     patchEditor.setVisible (true);
     patchEditor.toFront (true);
     repaint();
+}
+
+void GarageLightsAudioProcessorEditor::togglePatchEditor()
+{
+    if (patchEditor.isVisible())
+    {
+        patchEditor.setVisible (false);
+        return;
+    }
+
+    openPatchEditor (lastPatchChannel);
+}
+
+void GarageLightsAudioProcessorEditor::editGroupColour (const juce::String& groupName)
+{
+    auto& patch = processor.getPatch();
+    const auto* group = patch.findGroup (groupName);
+
+    if (group == nullptr)
+        return;
+
+    const auto initial = group->backgroundColour.isEmpty()
+                           ? juce::Colour (0xff353535)
+                           : ColourUtils::fromHex (group->backgroundColour,
+                                                   juce::Colour (0xff353535));
+
+    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+
+    showColourDialog ("Group: " + groupName, initial, juce::Colour (0xff353535),
+                      [safeThis, groupName] (juce::Colour colour) mutable
+                      {
+                          if (safeThis == nullptr)
+                              return;
+
+                          auto& currentPatch = safeThis->processor.getPatch();
+
+                          if (auto* currentGroup = currentPatch.findGroup (groupName))
+                          {
+                              auto copy = *currentGroup;
+                              copy.backgroundColour = ColourUtils::toHex (colour);
+                              currentPatch.touchGroup (copy);
+                              safeThis->processor.patchChanged();
+                          }
+                      });
+}
+
+void GarageLightsAudioProcessorEditor::showColourDialog (
+        const juce::String& heading, juce::Colour initial, juce::Colour fallback,
+        std::function<void (juce::Colour)> onAccept)
+{
+    colourDialog.open (heading, initial, fallback, std::move (onAccept));
+    colourDialog.setBounds ((getWidth() - colourDialog.getWidth()) / 2,
+                            (getHeight() - colourDialog.getHeight()) / 2,
+                            colourDialog.getWidth(), colourDialog.getHeight());
+    colourDialog.toFront (true);
+}
+
+void GarageLightsAudioProcessorEditor::exportJson()
+{
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Export patch as JSON",
+        juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+            .getChildFile ("garage-lights-patch.json"),
+        "*.json");
+
+    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+
+    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
+                                | juce::FileBrowserComponent::canSelectFiles
+                                | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safeThis] (const juce::FileChooser& chooser)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            auto file = chooser.getResult();
+
+            if (file == juce::File())
+                return;
+
+            if (! file.hasFileExtension ("json"))
+                file = file.withFileExtension ("json");
+
+            if (! file.replaceWithText (safeThis->processor.getPatch().toJson()))
+            {
+                juce::AlertWindow::showMessageBoxAsync (
+                    juce::MessageBoxIconType::WarningIcon,
+                    "Export failed",
+                    "Could not write:\n" + file.getFullPathName());
+            }
+        });
+}
+
+void GarageLightsAudioProcessorEditor::importJson()
+{
+    fileChooser = std::make_unique<juce::FileChooser> (
+        "Import patch JSON",
+        juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
+        "*.json");
+
+    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+
+    fileChooser->launchAsync (juce::FileBrowserComponent::openMode
+                                | juce::FileBrowserComponent::canSelectFiles,
+        [safeThis] (const juce::FileChooser& chooser)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            const auto file = chooser.getResult();
+
+            if (! file.existsAsFile())
+                return;
+
+            if (! safeThis->processor.getPatch().fromJson (file.loadFileAsString()))
+            {
+                juce::AlertWindow::showMessageBoxAsync (
+                    juce::MessageBoxIconType::WarningIcon,
+                    "Import failed",
+                    "The selected file is not a Garage Lights patch JSON file.");
+                return;
+            }
+
+            safeThis->patchEditor.setChannel (safeThis->patchEditor.getChannel());
+            safeThis->processor.patchChanged();
+        });
 }

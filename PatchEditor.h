@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <memory>
 
 #include "PatchData.h"
@@ -11,7 +12,14 @@ class PatchEditor : public juce::Component,
                     private juce::Button::Listener
 {
 public:
-    explicit PatchEditor (PatchData& patchData);
+    using ColourRequest = std::function<void (const juce::String& heading,
+                                              juce::Colour initial,
+                                              juce::Colour fallback,
+                                              std::function<void (juce::Colour)> onAccept)>;
+
+    PatchEditor (PatchData& patchData,
+                 ColourRequest colourRequest,
+                 std::function<void()> patchChanged);
     ~PatchEditor() override;
 
     void setChannel (int channel);
@@ -24,23 +32,31 @@ private:
     void buttonClicked (juce::Button* button) override;
     void loadFields();
     void commit();
-    void exportJson();
-    void importJson();
+    void clearCurrent();
+    void updateColourButtons();
+    void chooseTitleColour();
+    void chooseOutlineColour();
 
     PatchData& patch;
     int channel = 1;
+
+    ColourRequest colourRequest;
+    std::function<void()> onPatchChanged;
 
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
     juce::TextEditor groupEditor;
     juce::TextEditor notesEditor;
     juce::ComboBox colourBox;
+    juce::TextButton titleColourButton { "Title colour..." };
+    juce::TextButton outlineColourButton { "Outline colour..." };
     juce::TextButton applyButton { "Apply" };
     juce::TextButton clearButton { "Clear" };
     juce::TextButton closeButton { "Close" };
-    juce::TextButton exportButton { "Export JSON" };
-    juce::TextButton importButton { "Import JSON" };
-    std::unique_ptr<juce::FileChooser> fileChooser;
+
+    juce::String titleHex;
+    juce::String outlineHex;
+    bool updatingFields = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchEditor)
 };

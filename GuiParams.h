@@ -2,189 +2,140 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "ColourUtils.h"
 #include "PatchData.h"
 
-#define NUMBER_SLIDERS 32  // Sliders visible on one page.
 #define NUMBER_CHANNELS 512
 #define NUMBER_COLORS 9
 
-// Holds the calculated GUI layout and the drawing helpers used by the editor.
+// Theme, palette and shared drawing helpers for the editor.
 class GuiParams
 {
 public:
-    GuiParams()
-    {
-        numSliderColumns = NUMBER_SLIDERS / numSliderRows;
-        width = sliderWidth * numSliderColumns + padding * (numSliderColumns + 1);
-        consoleY = titleHeight + padding;
-        channelSelectorY = consoleY + consoleHeight + padding;
-        sliderLabel1Y = channelSelectorY + sliderLabelHeight;
-        sliderRow1Y = sliderLabel1Y + sliderLabelHeight;
-        sliderLabel2Y = sliderRow1Y + sliderHeight + padding;
-        sliderRow2Y = sliderLabel2Y + sliderLabelHeight;
-        footerY = sliderRow2Y + sliderHeight + padding;
-        height = footerY + footerHeight;
-        consoleWidth = width - connectButtonWidth * 2 - padding * 4;
-    }
+    GuiParams() = default;
 
-    // Designer values.
-    int padding = 10;
-    int titleHeight = 45;
-    int consoleHeight = 70;
-    int sliderWidth = 32;
-    int sliderHeight = 150;
-    int sliderLabelHeight = 25;
-    int numSliderRows = 2;
-    int footerHeight = 30;
-    int connectButtonWidth = 110;
-    int arrowButtonWidth = 20;
+    // Layout metrics (logical pixels).
+    int padding = 12;
+    int titleHeight = 58;
+    int controlsHeight = 142;
+    int footerHeight = 44;
+    int stripWidth = 46;
+    int stripHeight = 188;
+    int gap = 8;
+    int groupHeaderHeight = 28;
+    int canvasMargin = 16;
 
-    juce::Font fontH1 { juce::FontOptions { "Caviar Dreams", 40.0f, juce::Font::plain } };
-    juce::Font fontH2 { juce::FontOptions { "Caviar Dreams", 25.0f, juce::Font::plain } };
-    juce::Font fontH3 { juce::FontOptions { "Caviar Dreams", 20.0f, juce::Font::plain } };
-    juce::Font fontH4 { juce::FontOptions { "Caviar Dreams", 13.0f, juce::Font::plain } };
-    juce::Font fontConsole { juce::FontOptions { "Terminal", 16.0f, juce::Font::plain } };
-
-    juce::Colour backgroundColour = juce::Colour (50, 50, 50);
+    // Theme.
+    juce::Colour windowBackground = juce::Colour (0xff2e2e2e);
+    juce::Colour backgroundColour = juce::Colour (0xff0e0e0e);
     juce::Colour textColour = juce::Colours::white;
-    juce::Colour consoleBackgroundColour = juce::Colour (32, 32, 32);
+    juce::Colour mutedTextColour = juce::Colour (0xff9aa8a8);
+    juce::Colour consoleBackgroundColour = juce::Colour (0xff1d1d1d);
+    juce::Colour canvasBackgroundColour = juce::Colour (0xff5c6868);
+    juce::Colour canvasOutlineColour = juce::Colour (0xff39413f);
+    juce::Colour panelColour = juce::Colour (0xff353535);
+    juce::Colour panelOutlineColour = juce::Colour (0xff4a4a4a);
+
     juce::Colour pluginFaceColours[NUMBER_COLORS] = {
         juce::Colours::darkcyan, juce::Colour (180, 10, 91), juce::Colour (103, 65, 114),
         juce::Colour (1, 50, 67), juce::Colour (68, 108, 179), juce::Colour (30, 130, 76),
         juce::Colour (150, 75, 45), juce::Colour (165, 127, 38), juce::Colour (98, 110, 110)
     };
 
-    // Calculated values.
-    int numSliderColumns;
-    int width;
-    int height;
-    int consoleY;
-    int channelSelectorY;
-    int sliderLabel1Y;
-    int sliderRow1Y;
-    int sliderLabel2Y;
-    int sliderRow2Y;
-    int footerY;
-    int consoleWidth;
+    juce::Font fontTitle { juce::FontOptions { 40.0f } };
+    juce::Font fontFooter { juce::FontOptions { 19.0f } };
+    juce::Font fontH2 { juce::FontOptions { 22.0f, juce::Font::bold } };
+    juce::Font fontH3 { juce::FontOptions { 16.0f, juce::Font::bold } };
+    juce::Font fontH4 { juce::FontOptions { 12.0f } };
+    juce::Font fontBody { juce::FontOptions { 15.0f } };
+    juce::Font fontSmall { juce::FontOptions { 11.0f } };
+    juce::Font fontConsole { juce::FontOptions { "Consolas", 15.0f, juce::Font::plain } };
 
-    static juce::Colour colourFromHex (const juce::String& hex)
+    juce::Colour faceColour (int colourId) const
     {
-        if (hex.length() != 6)
-            return {};
-
-        const auto red = static_cast<juce::uint8> (hex.substring (0, 2).getHexValue32());
-        const auto green = static_cast<juce::uint8> (hex.substring (2, 4).getHexValue32());
-        const auto blue = static_cast<juce::uint8> (hex.substring (4, 6).getHexValue32());
-        return juce::Colour::fromRGB (red, green, blue);
+        return pluginFaceColours[juce::jlimit (0, NUMBER_COLORS - 1, colourId)];
     }
 
-    int channelAt (juce::Point<int> position, int page) const
+    void drawFace (juce::Graphics& g, int colourId, juce::Rectangle<int> area) const
     {
-        int row = -1;
-
-        if (position.y >= sliderLabel1Y && position.y < sliderRow1Y)
-            row = 0;
-        else if (position.y >= sliderLabel2Y && position.y < sliderRow2Y)
-            row = 1;
-        else
-            return -1;
-
-        if (position.x < padding)
-            return -1;
-
-        const int column = (position.x - padding) / (sliderWidth + padding);
-        const int right = padding + column * (sliderWidth + padding) + sliderWidth;
-
-        if (column < 0 || column >= numSliderColumns || position.x > right)
-            return -1;
-
-        return (page - 1) * NUMBER_SLIDERS + row * numSliderColumns + column + 1;
+        g.setColour (faceColour (colourId));
+        g.fillRoundedRectangle (area.toFloat(), static_cast<float> (padding));
     }
 
-    void drawBackground (juce::Graphics& g, int colourId) const
+    void drawTitle (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& text) const
     {
-        g.fillAll (backgroundColour);
+        if (text.isEmpty())
+            return;
 
-        const auto face = pluginFaceColours[juce::jlimit (0, NUMBER_COLORS - 1, colourId)];
+        auto titleFont = fontTitle;
+        const auto width = juce::GlyphArrangement::getStringWidth (titleFont, text);
 
-        g.setColour (face);
-        g.fillRoundedRectangle (0.0f, static_cast<float> (titleHeight),
-                                static_cast<float> (width),
-                                static_cast<float> (height - titleHeight - footerHeight),
-                                static_cast<float> (padding));
-
-        g.setColour (consoleBackgroundColour);
-        g.fillRoundedRectangle (static_cast<float> (padding * 2 + connectButtonWidth),
-                                static_cast<float> (consoleY),
-                                static_cast<float> (consoleWidth),
-                                static_cast<float> (consoleHeight),
-                                static_cast<float> (padding));
-
-        g.setColour (textColour);
-        g.drawLine (30.0f, static_cast<float> (channelSelectorY + sliderLabelHeight / 2),
-                    static_cast<float> (width - 30),
-                    static_cast<float> (channelSelectorY + sliderLabelHeight / 2));
-
-        g.setColour (face);
-        g.fillRect (width / 3, channelSelectorY, width / 3, sliderLabelHeight);
-        g.setColour (textColour);
-    }
-
-    void drawStaticText (juce::Graphics& g) const
-    {
-        g.setColour (textColour);
-        g.setFont (fontH1);
-        g.drawFittedText ("  Garage Lights", padding, 0, width - padding * 2,
-                          titleHeight, juce::Justification::centredLeft, 1);
-
-        g.setFont (fontH2);
-        g.drawFittedText ("Created By Saling To Mars", padding, footerY,
-                          width - padding * 2, footerHeight,
-                          juce::Justification::centredRight, 1);
-
-        g.drawFittedText ("Channels", 0, channelSelectorY, width,
-                          sliderLabelHeight, juce::Justification::centred, 1);
-    }
-
-    void drawConsoleText (juce::Graphics& g, const juce::String& text) const
-    {
-        g.setFont (fontConsole);
-        g.drawFittedText (text, padding * 2 + connectButtonWidth, consoleY,
-                          consoleWidth, consoleHeight, juce::Justification::centred, 1);
-    }
-
-    void drawChannelLabels (juce::Graphics& g, int page, const PatchData& patch) const
-    {
-        const int startingChannel = (page - 1) * NUMBER_SLIDERS + 1;
-
-        for (int row = 0; row < numSliderRows; ++row)
+        if (width > static_cast<float> (area.getWidth()) && width > 1.0f)
         {
-            const int y = (row == 0) ? sliderLabel1Y : sliderLabel2Y;
-
-            for (int column = 0; column < numSliderColumns; ++column)
-            {
-                const int channel = startingChannel + row * numSliderColumns + column;
-                const int x = padding * (column + 1) + sliderWidth * column;
-                const auto info = patch.getChannel (channel);
-                const bool customised = ! info.label.isEmpty();
-
-                auto labelColour = textColour;
-
-                if (customised && info.colour.isNotEmpty())
-                    labelColour = colourFromHex (info.colour);
-
-                g.setColour (labelColour);
-                g.setFont (customised ? fontH4 : fontH3);
-                g.drawFittedText (customised ? info.label : juce::String (channel),
-                                  x, y, sliderWidth, sliderLabelHeight,
-                                  juce::Justification::centred, 1);
-
-                g.setColour (customised && info.colour.isNotEmpty()
-                                 ? colourFromHex (info.colour).withAlpha (0.22f)
-                                 : juce::Colours::white.withAlpha (0.2f));
-                g.fillRect (x, y + sliderLabelHeight, sliderWidth, sliderHeight);
-            }
+            const auto scale = static_cast<float> (area.getWidth()) / width;
+            titleFont = titleFont.withHeight (titleFont.getHeight() * scale);
         }
+
+        const auto baseline = static_cast<float> (area.getCentreY())
+                            + (titleFont.getAscent() - titleFont.getDescent()) * 0.5f;
+
+        const auto hexes = PatchData::getColourHexes();
+        int colourIndex = 0;
+        auto x = static_cast<float> (area.getX());
+
+        for (int index = 0; index < text.length(); ++index)
+        {
+            const auto character = juce::String::charToString (text[index]);
+            const auto advance = juce::GlyphArrangement::getStringWidth (titleFont, character);
+
+            if (character != " ")
+            {
+                juce::GlyphArrangement glyphs;
+                glyphs.addLineOfText (titleFont, character, x, baseline);
+
+                juce::Path path;
+                glyphs.createPath (path);
+
+                // A 2 point stroke leaves a 1 point outline around the filled
+                // glyph, independent of the font size.
+                g.setColour (juce::Colours::white);
+                g.strokePath (path, juce::PathStrokeType (2.0f,
+                                                          juce::PathStrokeType::curved,
+                                                          juce::PathStrokeType::rounded));
+
+                auto letterColour = juce::Colours::white;
+
+                if (hexes.size() > 1)
+                {
+                    // Skip the empty "None" entry at index 0.
+                    letterColour = ColourUtils::fromHex (hexes[(colourIndex % (hexes.size() - 1)) + 1],
+                                                         juce::Colours::white);
+                }
+
+                g.setColour (letterColour);
+                g.fillPath (path);
+
+                ++colourIndex;
+            }
+
+            x += advance;
+        }
+    }
+
+    void drawFooter (juce::Graphics& g, juce::Rectangle<int> area) const
+    {
+        g.setColour (textColour.withAlpha (0.92f));
+        g.setFont (fontFooter);
+        g.drawFittedText ("Originally created by Saling To Mars - extended by airman",
+                          area, juce::Justification::centredRight, 1);
+    }
+
+    void drawConsoleText (juce::Graphics& g, juce::Rectangle<int> area,
+                          const juce::String& text) const
+    {
+        g.setColour (juce::Colour (0xffcfe4e4));
+        g.setFont (fontConsole);
+        g.drawFittedText (text, area.reduced (12, 8), juce::Justification::centred, 3);
     }
 };
 
@@ -198,23 +149,31 @@ public:
     {
         auto colour = backgroundColour;
 
-        if (shouldDrawButtonAsHighlighted)
-            colour = juce::Colour (150, 150, 150);
-
         if (shouldDrawButtonAsDown)
-            colour = juce::Colours::black;
+            colour = colour.brighter (0.35f);
+        else if (shouldDrawButtonAsHighlighted)
+            colour = colour.brighter (0.15f);
 
+        const auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
         g.setColour (colour);
-        g.fillRect (button.getLocalBounds());
+        g.fillRoundedRectangle (bounds, 4.0f);
+
+        g.setColour (colour.darker (0.35f));
+        g.drawRoundedRectangle (bounds, 4.0f, 1.0f);
     }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button,
                          bool /*shouldDrawButtonAsHighlighted*/,
                          bool /*shouldDrawButtonAsDown*/) override
     {
-        g.setColour (juce::Colours::white);
-        g.setFont (juce::FontOptions { "Terminal", 16.0f, juce::Font::plain });
-        g.drawFittedText (button.getButtonText(), button.getLocalBounds(),
+        const auto colour = button.findColour (button.getToggleState()
+                                                 ? juce::TextButton::textColourOnId
+                                                 : juce::TextButton::textColourOffId);
+
+        g.setColour (colour);
+        g.setFont (juce::FontOptions { juce::jmax (11.0f, static_cast<float> (button.getHeight()) * 0.52f),
+                                       juce::Font::plain });
+        g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (4, 1),
                           juce::Justification::centred, 2);
     }
 };
