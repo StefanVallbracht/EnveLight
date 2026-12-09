@@ -32,7 +32,7 @@
       "inherits": "windows-x64-release",
       "binaryDir": "${sourceDir}/build/windows-x64-release-tests",
       "cacheVariables": {
-        "GARAGE_LIGHTS_BUILD_TESTS": "ON"
+        "ENVELIGHT_BUILD_TESTS": "ON"
       }
     }
   ],

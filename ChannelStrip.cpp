@@ -1,6 +1,6 @@
 #include "ChannelStrip.h"
 
-ChannelStrip::ChannelStrip (GarageLightsAudioProcessor& processorToUse,
+ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
                             juce::AudioProcessorValueTreeState& valueTreeState,
                             int channelToUse)
     : processor (processorToUse),

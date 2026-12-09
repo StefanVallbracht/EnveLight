@@ -13,7 +13,7 @@
 class ChannelStrip : public juce::Component
 {
 public:
-    ChannelStrip (GarageLightsAudioProcessor& processorToUse,
+    ChannelStrip (EnveLightAudioProcessor& processorToUse,
                   juce::AudioProcessorValueTreeState& valueTreeState,
                   int channelToUse);
     ~ChannelStrip() override;
@@ -32,7 +32,7 @@ public:
 private:
     void updateButtonsFromProcessor();
 
-    GarageLightsAudioProcessor& processor;
+    EnveLightAudioProcessor& processor;
     PatchData& patch;
     const int channel;
 

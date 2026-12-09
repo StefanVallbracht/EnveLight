@@ -9,7 +9,7 @@ namespace
     constexpr juce::uint32 canvasBackground = 0xff5c6868;
 }
 
-FixtureCanvas::FixtureCanvas (GarageLightsAudioProcessor& processorToUse,
+FixtureCanvas::FixtureCanvas (EnveLightAudioProcessor& processorToUse,
                               juce::AudioProcessorValueTreeState& valueTreeStateToUse)
     : processor (processorToUse),
       valueTreeState (valueTreeStateToUse)

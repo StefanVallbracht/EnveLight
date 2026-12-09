@@ -6,7 +6,7 @@
 #include <vector>
 
 juce::AudioProcessorValueTreeState::ParameterLayout
-GarageLightsAudioProcessor::createParameterLayout()
+EnveLightAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
     params.reserve (static_cast<size_t> (UsbDmxPro::dmxChannels + numGroups * 2));
@@ -24,7 +24,7 @@ GarageLightsAudioProcessor::createParameterLayout()
     return { params.begin(), params.end() };
 }
 
-GarageLightsAudioProcessor::GarageLightsAudioProcessor()
+EnveLightAudioProcessor::EnveLightAudioProcessor()
     : juce::AudioProcessor (juce::AudioProcessor::BusesProperties()
        #if ! JucePlugin_IsMidiEffect
         #if ! JucePlugin_IsSynth
@@ -59,17 +59,17 @@ GarageLightsAudioProcessor::GarageLightsAudioProcessor()
     usbDmxPro = std::make_unique<UsbDmxPro> (channelParams, mixControls, blackout);
 }
 
-GarageLightsAudioProcessor::~GarageLightsAudioProcessor()
+EnveLightAudioProcessor::~EnveLightAudioProcessor()
 {
     cancelPendingUpdate();
 }
 
-const juce::String GarageLightsAudioProcessor::getName() const
+const juce::String EnveLightAudioProcessor::getName() const
 {
-    return "Garage Lights";
+    return "EnveLight";
 }
 
-bool GarageLightsAudioProcessor::isChannelSolo (int channel) const noexcept
+bool EnveLightAudioProcessor::isChannelSolo (int channel) const noexcept
 {
     if (channel < 1 || channel > UsbDmxPro::dmxChannels)
         return false;
@@ -77,7 +77,7 @@ bool GarageLightsAudioProcessor::isChannelSolo (int channel) const noexcept
     return channelSolo[static_cast<size_t> (channel - 1)].load();
 }
 
-bool GarageLightsAudioProcessor::isChannelMute (int channel) const noexcept
+bool EnveLightAudioProcessor::isChannelMute (int channel) const noexcept
 {
     if (channel < 1 || channel > UsbDmxPro::dmxChannels)
         return false;
@@ -85,7 +85,7 @@ bool GarageLightsAudioProcessor::isChannelMute (int channel) const noexcept
     return channelMute[static_cast<size_t> (channel - 1)].load();
 }
 
-void GarageLightsAudioProcessor::setChannelSolo (int channel, bool state)
+void EnveLightAudioProcessor::setChannelSolo (int channel, bool state)
 {
     if (channel < 1 || channel > UsbDmxPro::dmxChannels)
         return;
@@ -96,7 +96,7 @@ void GarageLightsAudioProcessor::setChannelSolo (int channel, bool state)
     channelSolo[static_cast<size_t> (channel - 1)].store (state);
 }
 
-void GarageLightsAudioProcessor::setChannelMute (int channel, bool state)
+void EnveLightAudioProcessor::setChannelMute (int channel, bool state)
 {
     if (channel < 1 || channel > UsbDmxPro::dmxChannels)
         return;
@@ -107,7 +107,7 @@ void GarageLightsAudioProcessor::setChannelMute (int channel, bool state)
     channelMute[static_cast<size_t> (channel - 1)].store (state);
 }
 
-void GarageLightsAudioProcessor::refreshGroupMapping()
+void EnveLightAudioProcessor::refreshGroupMapping()
 {
     for (auto& slot : channelGroupSlot)
         slot.store (0);
@@ -129,7 +129,7 @@ void GarageLightsAudioProcessor::refreshGroupMapping()
     }
 }
 
-void GarageLightsAudioProcessor::syncChannelPerformance()
+void EnveLightAudioProcessor::syncChannelPerformance()
 {
     for (int channel = 1; channel <= UsbDmxPro::dmxChannels; ++channel)
     {
@@ -139,7 +139,7 @@ void GarageLightsAudioProcessor::syncChannelPerformance()
     }
 }
 
-void GarageLightsAudioProcessor::patchChanged()
+void EnveLightAudioProcessor::patchChanged()
 {
     refreshGroupMapping();
     syncChannelPerformance();
@@ -147,7 +147,7 @@ void GarageLightsAudioProcessor::patchChanged()
     patchBroadcaster.sendChangeMessage();
 }
 
-void GarageLightsAudioProcessor::handleAsyncUpdate()
+void EnveLightAudioProcessor::handleAsyncUpdate()
 {
     // Parameter names are derived from the patch; ask the host to re-read them.
     updateHostDisplay (juce::AudioProcessor::ChangeDetails()
@@ -156,7 +156,7 @@ void GarageLightsAudioProcessor::handleAsyncUpdate()
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
-bool GarageLightsAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool EnveLightAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
    #if JucePlugin_IsMidiEffect
     juce::ignoreUnused (layouts);
@@ -176,19 +176,19 @@ bool GarageLightsAudioProcessor::isBusesLayoutSupported (const BusesLayout& layo
 }
 #endif
 
-void GarageLightsAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+void EnveLightAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                                juce::MidiBuffer& midiMessages)
 {
     juce::ignoreUnused (midiMessages);
     buffer.clear();
 }
 
-juce::AudioProcessorEditor* GarageLightsAudioProcessor::createEditor()
+juce::AudioProcessorEditor* EnveLightAudioProcessor::createEditor()
 {
-    return new GarageLightsAudioProcessorEditor (*this, parameters);
+    return new EnveLightAudioProcessorEditor (*this, parameters);
 }
 
-void GarageLightsAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+void EnveLightAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     // PatchData is edited directly by the editor, so refresh its copy in the
     // ValueTree before the host serialises the plugin state.
@@ -205,7 +205,7 @@ void GarageLightsAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
         copyXmlToBinary (*xml, destData);
 }
 
-void GarageLightsAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+void EnveLightAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xmlState = getXmlFromBinary (data, sizeInBytes))
     {
@@ -220,5 +220,5 @@ void GarageLightsAudioProcessor::setStateInformation (const void* data, int size
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new GarageLightsAudioProcessor();
+    return new EnveLightAudioProcessor();
 }

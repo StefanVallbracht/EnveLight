@@ -10,12 +10,12 @@
 #include "PatchData.h"
 #include "UsbDmxPro.h"
 
-class GarageLightsAudioProcessor : public juce::AudioProcessor,
+class EnveLightAudioProcessor : public juce::AudioProcessor,
                                    private juce::AsyncUpdater
 {
 public:
-    GarageLightsAudioProcessor();
-    ~GarageLightsAudioProcessor() override;
+    EnveLightAudioProcessor();
+    ~EnveLightAudioProcessor() override;
 
     void prepareToPlay (double, int) override {}
     void releaseResources() override {}
@@ -89,5 +89,5 @@ private:
     std::unique_ptr<UsbDmxPro> usbDmxPro;
     juce::ChangeBroadcaster patchBroadcaster;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GarageLightsAudioProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnveLightAudioProcessor)
 };

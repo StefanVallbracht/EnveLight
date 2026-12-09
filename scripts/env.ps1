@@ -16,6 +16,6 @@ $env:PATH = @(
     (Join-Path $toolsRoot 'cmake\bin')
 ) -join ';' + ';' + $env:PATH
 
-Write-Host "Garage Lights toolchain ready:"
+Write-Host "EnveLight toolchain ready:"
 Write-Host "  git  = $(& (Join-Path $toolsRoot 'git\cmd\git.exe') --version)"
 Write-Host "  cmake = $(& (Join-Path $toolsRoot 'cmake\bin\cmake.exe') --version | Select-Object -First 1)"

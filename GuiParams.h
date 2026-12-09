@@ -126,7 +126,7 @@ public:
     {
         g.setColour (textColour.withAlpha (0.92f));
         g.setFont (fontFooter);
-        g.drawFittedText ("Originally created by Saling To Mars - extended by airman",
+        g.drawFittedText ("based on Garage Lights by Saling To Mars - extended by airman",
                           area, juce::Justification::centredRight, 1);
     }
 

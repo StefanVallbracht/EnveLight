@@ -12,13 +12,13 @@
 #include "PatchEditor.h"
 #include "PluginProcessor.h"
 
-class GarageLightsAudioProcessorEditor : public juce::AudioProcessorEditor,
+class EnveLightAudioProcessorEditor : public juce::AudioProcessorEditor,
                                          private juce::ChangeListener
 {
 public:
-    GarageLightsAudioProcessorEditor (GarageLightsAudioProcessor& p,
+    EnveLightAudioProcessorEditor (EnveLightAudioProcessor& p,
                                       juce::AudioProcessorValueTreeState& vts);
-    ~GarageLightsAudioProcessorEditor() override;
+    ~EnveLightAudioProcessorEditor() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -37,7 +37,7 @@ private:
     void exportJson();
     void importJson();
 
-    GarageLightsAudioProcessor& processor;
+    EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
 
     GuiParams gp;
@@ -69,5 +69,5 @@ private:
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GarageLightsAudioProcessorEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnveLightAudioProcessorEditor)
 };

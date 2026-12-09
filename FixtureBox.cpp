@@ -13,7 +13,7 @@ namespace
     }
 }
 
-FixtureBox::FixtureBox (GarageLightsAudioProcessor& processorToUse,
+FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
                         juce::AudioProcessorValueTreeState& valueTreeStateToUse,
                         const juce::String& nameToUse,
                         int slotToUse)

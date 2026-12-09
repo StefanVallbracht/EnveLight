@@ -4,8 +4,8 @@
 
 #include "ColourUtils.h"
 
-GarageLightsAudioProcessorEditor::GarageLightsAudioProcessorEditor (
-        GarageLightsAudioProcessor& p, juce::AudioProcessorValueTreeState& vts)
+EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
+        EnveLightAudioProcessor& p, juce::AudioProcessorValueTreeState& vts)
     : juce::AudioProcessorEditor (&p),
       processor (p),
       valueTreeState (vts),
@@ -97,24 +97,24 @@ GarageLightsAudioProcessorEditor::GarageLightsAudioProcessorEditor (
     resized();
 }
 
-GarageLightsAudioProcessorEditor::~GarageLightsAudioProcessorEditor()
+EnveLightAudioProcessorEditor::~EnveLightAudioProcessorEditor()
 {
     processor.getPatchBroadcaster().removeChangeListener (this);
     setLookAndFeel (nullptr);
 }
 
-void GarageLightsAudioProcessorEditor::paint (juce::Graphics& g)
+void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (gp.windowBackground);
 
     updateConnectionStatus();
 
-    gp.drawTitle (g, titleArea.reduced (14, 0), "Garage Lights 2");
+    gp.drawTitle (g, titleArea.reduced (14, 0), "EnveLight 2");
     gp.drawConsoleText (g, consoleArea, consoleText);
     gp.drawFooter (g, footerArea.reduced (14, 0));
 }
 
-void GarageLightsAudioProcessorEditor::resized()
+void EnveLightAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
 
@@ -162,7 +162,7 @@ void GarageLightsAudioProcessorEditor::resized()
                             colourDialog.getWidth(), colourDialog.getHeight());
 }
 
-void GarageLightsAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
+void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
     if (source != &processor.getPatchBroadcaster())
         return;
@@ -171,7 +171,7 @@ void GarageLightsAudioProcessorEditor::changeListenerCallback (juce::ChangeBroad
     repaint();
 }
 
-void GarageLightsAudioProcessorEditor::updateConnectionStatus()
+void EnveLightAudioProcessorEditor::updateConnectionStatus()
 {
     auto& usb = processor.getUsbDmxPro();
 
@@ -208,7 +208,7 @@ void GarageLightsAudioProcessorEditor::updateConnectionStatus()
     }
 }
 
-void GarageLightsAudioProcessorEditor::openPatchEditor (int channel)
+void EnveLightAudioProcessorEditor::openPatchEditor (int channel)
 {
     lastPatchChannel = juce::jlimit (1, PatchData::numChannels, channel);
     patchEditor.setChannel (lastPatchChannel);
@@ -217,7 +217,7 @@ void GarageLightsAudioProcessorEditor::openPatchEditor (int channel)
     repaint();
 }
 
-void GarageLightsAudioProcessorEditor::togglePatchEditor()
+void EnveLightAudioProcessorEditor::togglePatchEditor()
 {
     if (patchEditor.isVisible())
     {
@@ -228,7 +228,7 @@ void GarageLightsAudioProcessorEditor::togglePatchEditor()
     openPatchEditor (lastPatchChannel);
 }
 
-void GarageLightsAudioProcessorEditor::editGroupColour (const juce::String& groupName)
+void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupName)
 {
     auto& patch = processor.getPatch();
     const auto* group = patch.findGroup (groupName);
@@ -241,7 +241,7 @@ void GarageLightsAudioProcessorEditor::editGroupColour (const juce::String& grou
                            : ColourUtils::fromHex (group->backgroundColour,
                                                    juce::Colour (0xff353535));
 
-    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
 
     showColourDialog ("Group: " + groupName, initial, juce::Colour (0xff353535),
                       [safeThis, groupName] (juce::Colour colour) mutable
@@ -261,7 +261,7 @@ void GarageLightsAudioProcessorEditor::editGroupColour (const juce::String& grou
                       });
 }
 
-void GarageLightsAudioProcessorEditor::showColourDialog (
+void EnveLightAudioProcessorEditor::showColourDialog (
         const juce::String& heading, juce::Colour initial, juce::Colour fallback,
         std::function<void (juce::Colour)> onAccept)
 {
@@ -272,15 +272,15 @@ void GarageLightsAudioProcessorEditor::showColourDialog (
     colourDialog.toFront (true);
 }
 
-void GarageLightsAudioProcessorEditor::exportJson()
+void EnveLightAudioProcessorEditor::exportJson()
 {
     fileChooser = std::make_unique<juce::FileChooser> (
         "Export patch as JSON",
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-            .getChildFile ("garage-lights-patch.json"),
+            .getChildFile ("envelight-patch.json"),
         "*.json");
 
-    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
 
     fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
                                 | juce::FileBrowserComponent::canSelectFiles
@@ -308,14 +308,14 @@ void GarageLightsAudioProcessorEditor::exportJson()
         });
 }
 
-void GarageLightsAudioProcessorEditor::importJson()
+void EnveLightAudioProcessorEditor::importJson()
 {
     fileChooser = std::make_unique<juce::FileChooser> (
         "Import patch JSON",
         juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
         "*.json");
 
-    juce::Component::SafePointer<GarageLightsAudioProcessorEditor> safeThis (this);
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
 
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode
                                 | juce::FileBrowserComponent::canSelectFiles,
@@ -334,7 +334,7 @@ void GarageLightsAudioProcessorEditor::importJson()
                 juce::AlertWindow::showMessageBoxAsync (
                     juce::MessageBoxIconType::WarningIcon,
                     "Import failed",
-                    "The selected file is not a Garage Lights patch JSON file.");
+                    "The selected file is not an EnveLight patch JSON file.");
                 return;
             }
 

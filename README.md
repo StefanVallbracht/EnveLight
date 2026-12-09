@@ -1,8 +1,13 @@
-# Garage Lights
+# EnveLight
 
 The repository is distributed under the GNU GPLv3 license. https://www.gnu.org/licenses/gpl-3.0.en.html#header
 
-Welcome to the Garage Lights project!
+EnveLight is an independent fork of the open source **Garage Lights** plugin by
+**Saling To Mars** (https://github.com/spensbot/Garage-Lights), maintained by
+**airman**. It keeps the original GPLv3 licensing and attribution while adding
+fixture groups, solo/mute and colour editing.
+
+Welcome to the EnveLight project!
 
 This project aims to create an open source audio plugin that provides simple control of DMX lighting within a DAW. The plugin will provide a DMX universe (512 channels) of parameters that users can control within the DAW via automation, midi control, the plugin GUI, or any other method the DAW provides for parameter adjustment.
 
@@ -47,8 +52,8 @@ it does not change the machine-wide policy.
 
 The release build produces:
 
-- `build/windows-x64-release/GarageLights_artefacts/Release/VST3/Garage Lights.vst3`
-- `build/windows-x64-release/GarageLights_artefacts/Release/Standalone/Garage Lights.exe`
+- `build/windows-x64-release/EnveLight_artefacts/Release/VST3/EnveLight.vst3`
+- `build/windows-x64-release/EnveLight_artefacts/Release/Standalone/EnveLight.exe`
 - `ftd2xx64.dll` next to both binaries
 
 Only VST3 and Standalone are built. VST2/AAX are intentionally not part of this
@@ -102,7 +107,7 @@ restored with the DAW project.
 
 ```json
 {
-  "format": "garage-lights-patch",
+  "format": "envelight-patch",
   "version": 2,
   "channels": [
     {
@@ -127,7 +132,8 @@ restored with the DAW project.
 }
 ```
 
-Version 1 files remain importable; they simply have no `groups` array and no
+Older files written by Garage Lights use the `garage-lights-patch` marker and
+remain importable. Version 1 files also have no `groups` array and no
 `outlineColour`. Solo/mute state is never written to JSON.
 
 ## Host parameters and Ableton Live
@@ -175,7 +181,7 @@ ctest --preset windows-x64-release-tests
   bundle. If you move a binary manually, copy `ftd2xx64.dll` with it, or install
   the FTDI D2XX driver system-wide.
 - **No DMX interface is found**
-  Garage Lights talks to Enttec DMX USB Pro compatible devices through FTDI.
+  EnveLight talks to Enttec DMX USB Pro compatible devices through FTDI.
   Install the FTDI D2XX driver, close other DMX software that may hold the port,
   and connect only the interface you want to use.
 - **Patch labels are not restored**
@@ -195,8 +201,7 @@ required** if you distribute binaries outside the scope of the AGPLv3. This is
 not legal advice; review the JUCE 9 End User Licence Agreement and the GPL/AGPL
 texts, or obtain legal advice, before distributing a build.
 
-The embedded title/footer font `Resources/airman.ttf` is distributed by the
-original project author. Its licence file is not currently checked in; add the
-font's licence text and the required credit to `Resources` before distributing
-binaries.
+The embedded title/footer font `Resources/airman.ttf` is
+Copyright (c) 2011 Stefan Vallbracht and is used under the terms in
+`Resources/airman-license.txt`.
 

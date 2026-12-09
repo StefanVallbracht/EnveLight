@@ -1,0 +1,14 @@
+airman font licence
+===================
+
+Copyright (c) 2011 Stefan Vallbracht. All rights reserved.
+
+Permission is granted to use, copy, and redistribute this font, including
+embedding it in compiled binaries of the EnveLight project, provided that this
+copyright and permission notice are included in all copies or substantial
+portions of the font.
+
+Modification of the font, and redistribution of modified versions, requires
+prior written permission from the copyright holder.
+
+The font is provided "as is", without warranty of any kind, express or implied.

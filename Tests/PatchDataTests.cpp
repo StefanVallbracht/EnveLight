@@ -167,7 +167,9 @@ namespace
         original.setChannel (2, soloed);
 
         const auto json = original.toJson();
-        expect (json.contains ("garage-lights-patch"), "JSON contains the format marker");
+        expect (json.contains ("envelight-patch"), "JSON contains the format marker");
+        expect (! json.contains ("garage-lights-patch"),
+                "JSON no longer writes the legacy format marker");
         expect (json.contains ("\"version\": 2"), "JSON is version 2");
         expect (json.contains ("outlineColour"), "JSON contains the outline colour");
         expect (json.contains ("\"groups\""), "JSON contains the groups");
@@ -197,9 +199,21 @@ namespace
         expect (! untouched.fromJson ("{}"), "JSON without a format marker is rejected");
         expect (! untouched.fromJson ("not json"), "malformed JSON is rejected");
         expect (! untouched.fromJson ("{\"format\":\"garage-lights-patch\"}"),
-                "JSON without channels is rejected");
+                "legacy JSON without channels is rejected");
+
         expect (untouched.getChannel (3).label == "Front left",
                 "a rejected import leaves the patch unchanged");
+
+        const auto legacyJson = juce::String (R"({
+            "format": "garage-lights-patch",
+            "version": 2,
+            "channels": [ { "channel": 4, "label": "Legacy" } ]
+        })");
+        PatchData legacy;
+        expect (legacy.fromJson (legacyJson),
+                "legacy garage-lights-patch files remain importable");
+        expect (legacy.getChannel (4).label == "Legacy",
+                "legacy JSON is imported into the new patch");
     }
 
     void testVersionOneImport()

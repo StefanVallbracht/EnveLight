@@ -1,21 +1,21 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(GarageLights VERSION 1.1.0 LANGUAGES C CXX)
+project(EnveLight VERSION 2.0.0 LANGUAGES C CXX)
 
 enable_testing()
 
-option(GARAGE_LIGHTS_BUILD_TESTS "Build the Garage Lights unit tests" OFF)
+option(ENVELIGHT_BUILD_TESTS "Build the EnveLight unit tests" OFF)
 
 # JUCE 9.0.6 is pinned as a submodule in third_party/JUCE.
 add_subdirectory(third_party/JUCE EXCLUDE_FROM_ALL)
 
-juce_add_plugin(GarageLights
-    COMPANY_NAME            "Saling To Mars"
-    PLUGIN_MANUFACTURER_CODE Slng
-    PLUGIN_CODE             GrLt
-    BUNDLE_ID               com.salingtomars.garageLights
+juce_add_plugin(EnveLight
+    COMPANY_NAME            "airman"
+    PLUGIN_MANUFACTURER_CODE Airm
+    PLUGIN_CODE             EvLt
+    BUNDLE_ID               com.airman.envelight
     FORMATS                 VST3 Standalone
-    PRODUCT_NAME            "Garage Lights"
+    PRODUCT_NAME            "EnveLight"
     IS_SYNTH                FALSE
     NEEDS_MIDI_INPUT        FALSE
     NEEDS_MIDI_OUTPUT       FALSE
@@ -25,14 +25,14 @@ juce_add_plugin(GarageLights
     VST3_CATEGORIES         "Fx"
 )
 
-target_compile_features(GarageLights PRIVATE cxx_std_20)
+target_compile_features(EnveLight PRIVATE cxx_std_20)
 
-juce_add_binary_data(GarageLightsBinaryData
+juce_add_binary_data(EnveLightBinaryData
     SOURCES
         Resources/airman.ttf
 )
 
-target_sources(GarageLights
+target_sources(EnveLight
     PRIVATE
         PluginProcessor.cpp
         PluginEditor.cpp
@@ -57,7 +57,7 @@ target_sources(GarageLights
         FixtureCanvas.h
 )
 
-target_compile_definitions(GarageLights
+target_compile_definitions(EnveLight
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
@@ -67,12 +67,12 @@ target_compile_definitions(GarageLights
 
 if(WIN32)
     # Link the bundled FTDI D2XX import library without an absolute developer path.
-    target_link_libraries(GarageLights PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ftd2xx.lib")
+    target_link_libraries(EnveLight PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ftd2xx.lib")
 
     # The host loads the plugin DLL, so the FTDI DLL must be discoverable next to it.
-    # GarageLights itself is the shared-code target; the VST3 and Standalone targets
+    # EnveLight itself is the shared-code target; the VST3 and Standalone targets
     # produce the loadable binaries, so copy the runtime next to each of them.
-    foreach(plugin_target GarageLights GarageLights_VST3 GarageLights_Standalone)
+    foreach(plugin_target EnveLight EnveLight_VST3 EnveLight_Standalone)
         if(TARGET ${plugin_target})
             add_custom_command(TARGET ${plugin_target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -84,9 +84,9 @@ if(WIN32)
     endforeach()
 endif()
 
-target_link_libraries(GarageLights
+target_link_libraries(EnveLight
     PRIVATE
-        GarageLightsBinaryData
+        EnveLightBinaryData
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_gui_extra
@@ -96,26 +96,26 @@ target_link_libraries(GarageLights
         juce::juce_recommended_warning_flags
 )
 
-if(GARAGE_LIGHTS_BUILD_TESTS)
-    juce_add_console_app(GarageLightsTests
-        PRODUCT_NAME "Garage Lights Tests"
+if(ENVELIGHT_BUILD_TESTS)
+    juce_add_console_app(EnveLightTests
+        PRODUCT_NAME "EnveLight Tests"
         NEEDS_WEB_BROWSER FALSE
         NEEDS_CURL FALSE
     )
 
-    target_sources(GarageLightsTests
+    target_sources(EnveLightTests
         PRIVATE
             Tests/PatchDataTests.cpp
             PatchData.cpp
     )
 
-    target_compile_definitions(GarageLightsTests
+    target_compile_definitions(EnveLightTests
         PRIVATE
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
     )
 
-    target_link_libraries(GarageLightsTests
+    target_link_libraries(EnveLightTests
         PRIVATE
             juce::juce_core
             juce::juce_data_structures
@@ -124,26 +124,26 @@ if(GARAGE_LIGHTS_BUILD_TESTS)
             juce::juce_recommended_warning_flags
     )
 
-    add_test(NAME PatchDataTests COMMAND GarageLightsTests)
+    add_test(NAME PatchDataTests COMMAND EnveLightTests)
 
-    juce_add_console_app(GarageLightsDmxMixTests
-        PRODUCT_NAME "Garage Lights DMX Mix Tests"
+    juce_add_console_app(EnveLightDmxMixTests
+        PRODUCT_NAME "EnveLight DMX Mix Tests"
         NEEDS_WEB_BROWSER FALSE
         NEEDS_CURL FALSE
     )
 
-    target_sources(GarageLightsDmxMixTests
+    target_sources(EnveLightDmxMixTests
         PRIVATE
             Tests/DmxMixTests.cpp
     )
 
-    target_compile_definitions(GarageLightsDmxMixTests
+    target_compile_definitions(EnveLightDmxMixTests
         PRIVATE
             JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
     )
 
-    target_link_libraries(GarageLightsDmxMixTests
+    target_link_libraries(EnveLightDmxMixTests
         PRIVATE
             juce::juce_core
         PUBLIC
@@ -151,5 +151,5 @@ if(GARAGE_LIGHTS_BUILD_TESTS)
             juce::juce_recommended_warning_flags
     )
 
-    add_test(NAME DmxMixTests COMMAND GarageLightsDmxMixTests)
+    add_test(NAME DmxMixTests COMMAND EnveLightDmxMixTests)
 endif()

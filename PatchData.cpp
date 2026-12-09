@@ -291,7 +291,7 @@ void PatchData::fromValueTree (const juce::ValueTree& tree)
 juce::String PatchData::toJson() const
 {
     juce::DynamicObject::Ptr root = new juce::DynamicObject();
-    root->setProperty ("format", "garage-lights-patch");
+    root->setProperty ("format", "envelight-patch");
     root->setProperty ("version", 2);
 
     juce::Array<juce::var> channelArray;
@@ -331,7 +331,12 @@ bool PatchData::fromJson (const juce::String& json)
 
     const auto* root = parsed.getDynamicObject();
 
-    if (root == nullptr || root->getProperty ("format").toString() != "garage-lights-patch")
+    const auto format = root != nullptr ? root->getProperty ("format").toString() : juce::String();
+
+    // Files written before the EnveLight rename use the legacy marker and
+    // remain importable.
+    if (root == nullptr
+        || (format != "envelight-patch" && format != "garage-lights-patch"))
         return false;
 
     const auto* channelArray = root->getProperty ("channels").getArray();

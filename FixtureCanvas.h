@@ -15,7 +15,7 @@
 class FixtureCanvas : public juce::Component
 {
 public:
-    FixtureCanvas (GarageLightsAudioProcessor& processorToUse,
+    FixtureCanvas (EnveLightAudioProcessor& processorToUse,
                    juce::AudioProcessorValueTreeState& valueTreeStateToUse);
     ~FixtureCanvas() override;
 
@@ -33,7 +33,7 @@ public:
 private:
     void layoutContent();
 
-    GarageLightsAudioProcessor& processor;
+    EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
 
     std::vector<std::unique_ptr<ChannelStrip>> freeStrips;

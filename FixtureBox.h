@@ -21,7 +21,7 @@ public:
     static constexpr int boxPadding = 10;
     static constexpr int headerHeight = 30;
 
-    FixtureBox (GarageLightsAudioProcessor& processorToUse,
+    FixtureBox (EnveLightAudioProcessor& processorToUse,
                 juce::AudioProcessorValueTreeState& valueTreeState,
                 const juce::String& nameToUse,
                 int slotToUse);
@@ -54,7 +54,7 @@ private:
     void applyGroupState();
     void updateChildrenColours();
 
-    GarageLightsAudioProcessor& processor;
+    EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
     juce::String groupName;
     int slot = 0;
