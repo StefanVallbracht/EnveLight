@@ -6,7 +6,7 @@
 #include "PatchData.h"
 
 #define NUMBER_CHANNELS 512
-#define NUMBER_COLORS 9
+#define NUMBER_COLORS 15
 
 // Theme, palette and shared drawing helpers for the editor.
 class GuiParams
@@ -26,20 +26,28 @@ public:
     int canvasMargin = 16;
 
     // Theme.
-    juce::Colour windowBackground = juce::Colour (0xff2e2e2e);
-    juce::Colour backgroundColour = juce::Colour (0xff0e0e0e);
+    juce::Colour windowBackground = juce::Colour (0xff200000);
+    juce::Colour backgroundColour = juce::Colour (0xff140000);
     juce::Colour textColour = juce::Colours::white;
-    juce::Colour mutedTextColour = juce::Colour (0xff9aa8a8);
-    juce::Colour consoleBackgroundColour = juce::Colour (0xff1d1d1d);
-    juce::Colour canvasBackgroundColour = juce::Colour (0xff5c6868);
-    juce::Colour canvasOutlineColour = juce::Colour (0xff39413f);
-    juce::Colour panelColour = juce::Colour (0xff353535);
-    juce::Colour panelOutlineColour = juce::Colour (0xff4a4a4a);
+    juce::Colour mutedTextColour = juce::Colour (0xffB08C8C);
+    juce::Colour consoleBackgroundColour = juce::Colour (0xff000000);
+    juce::Colour canvasBackgroundColour = juce::Colour (0xff320A0A);
+    juce::Colour canvasOutlineColour = juce::Colour (0xff4A1616);
+    juce::Colour panelColour = juce::Colour (0xff351010);
+    juce::Colour panelOutlineColour = juce::Colour (0xff5A1E1E);
+
+    // Shared button colours: off buttons are dark red, active buttons full red.
+    juce::Colour buttonOffColour = juce::Colour (0xff3A0D0D);
+    juce::Colour buttonOnColour = juce::Colour (0xff960019);
+    juce::Colour buttonTextOffColour = juce::Colour (0xffD8BEBE);
+    juce::Colour buttonTextOnColour = juce::Colours::white;
 
     juce::Colour pluginFaceColours[NUMBER_COLORS] = {
-        juce::Colours::darkcyan, juce::Colour (180, 10, 91), juce::Colour (103, 65, 114),
-        juce::Colour (1, 50, 67), juce::Colour (68, 108, 179), juce::Colour (30, 130, 76),
-        juce::Colour (150, 75, 45), juce::Colour (165, 127, 38), juce::Colour (98, 110, 110)
+        juce::Colour (0xffFF0000), juce::Colour (0xffFF8000), juce::Colour (0xffFFFF00),
+        juce::Colour (0xff00FF00), juce::Colour (0xff00FF80), juce::Colour (0xff00FFFF),
+        juce::Colour (0xff0080FF), juce::Colour (0xff0000FF), juce::Colour (0xff8000FF),
+        juce::Colour (0xffFF00FF), juce::Colour (0xffFF0080), juce::Colour (0xffFFFFFF),
+        juce::Colour (0xffC0C0C0), juce::Colour (0xff808080), juce::Colour (0xff000000)
     };
 
     juce::Font fontTitle { juce::FontOptions { 40.0f } };
@@ -80,6 +88,25 @@ public:
                             + (titleFont.getAscent() - titleFont.getDescent()) * 0.5f;
 
         const auto hexes = PatchData::getColourHexes();
+
+        // The title cycles through the palette with a fresh random order every
+        // time the plugin is loaded.
+        static const juce::Array<int> colourOrder = []
+        {
+            juce::Array<int> order;
+            const auto count = PatchData::getColourHexes().size();
+
+            for (int index = 1; index < count; ++index)
+                order.add (index);
+
+            auto& random = juce::Random::getSystemRandom();
+
+            for (int index = order.size(); --index > 0;)
+                order.swap (index, random.nextInt (index + 1));
+
+            return order;
+        }();
+
         int colourIndex = 0;
         auto x = static_cast<float> (area.getX());
 
@@ -105,10 +132,11 @@ public:
 
                 auto letterColour = juce::Colours::white;
 
-                if (hexes.size() > 1)
+                if (! colourOrder.isEmpty())
                 {
                     // Skip the empty "None" entry at index 0.
-                    letterColour = ColourUtils::fromHex (hexes[(colourIndex % (hexes.size() - 1)) + 1],
+                    const auto paletteIndex = colourOrder[colourIndex % colourOrder.size()];
+                    letterColour = ColourUtils::fromHex (hexes[paletteIndex],
                                                          juce::Colours::white);
                 }
 
@@ -133,7 +161,7 @@ public:
     void drawConsoleText (juce::Graphics& g, juce::Rectangle<int> area,
                           const juce::String& text) const
     {
-        g.setColour (juce::Colour (0xffcfe4e4));
+        g.setColour (juce::Colour (0xffE6C4C4));
         g.setFont (fontConsole);
         g.drawFittedText (text, area.reduced (12, 8), juce::Justification::centred, 3);
     }
@@ -175,5 +203,47 @@ public:
                                        juce::Font::plain });
         g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (4, 1),
                           juce::Justification::centred, 2);
+    }
+
+    // Brightness bars: black track, channel colour with alpha proportional to
+    // the value, so 0 is black and 255 is the full colour.
+    void drawLinearSlider (juce::Graphics& g,
+                           int x, int y, int width, int height,
+                           float sliderPos, float minSliderPos, float maxSliderPos,
+                           juce::Slider::SliderStyle style,
+                           juce::Slider& slider) override
+    {
+        juce::ignoreUnused (minSliderPos, maxSliderPos);
+
+        if (style != juce::Slider::LinearBarVertical
+            && style != juce::Slider::LinearBar)
+        {
+            juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos,
+                                                    0.0f, 0.0f, style, slider);
+            return;
+        }
+
+        const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
+        const auto corner = juce::jmin (3.0f, bounds.getWidth() * 0.5f, bounds.getHeight() * 0.5f);
+
+        g.setColour (slider.findColour (juce::Slider::backgroundColourId));
+        g.fillRoundedRectangle (bounds, corner);
+
+        const auto base = slider.findColour (juce::Slider::trackColourId);
+        const auto proportion = static_cast<float> (
+            juce::jlimit (0.0, 1.0, slider.valueToProportionOfLength (slider.getValue())));
+
+        if (proportion <= 0.0f)
+            return;
+
+        auto fill = bounds;
+
+        if (style == juce::Slider::LinearBarVertical)
+            fill = bounds.withTop (bounds.getBottom() - bounds.getHeight() * proportion);
+        else
+            fill = bounds.withWidth (bounds.getWidth() * proportion);
+
+        g.setColour (base.withAlpha (base.getFloatAlpha() * proportion));
+        g.fillRect (fill.getIntersection (bounds));
     }
 };

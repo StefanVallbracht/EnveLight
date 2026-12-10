@@ -49,8 +49,8 @@ private:
 
     juce::TextButton patchButton { "Patch" };
     juce::TextButton hideUnpatchedButton { "Hide unpatched" };
-    juce::TextButton exportButton { "Export JSON" };
-    juce::TextButton importButton { "Import JSON" };
+    juce::TextButton exportButton { "Export Patch Settings" };
+    juce::TextButton importButton { "Import Patch Settings" };
     juce::TextButton connectUsbButton { "Connect USB" };
     juce::TextButton disconnectButton { "Disconnect" };
     juce::TextButton blackoutButton { "Blackout" };

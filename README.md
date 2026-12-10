@@ -62,17 +62,23 @@ to `Visual Studio 17 2022`.
 
 ## Interface
 
-The editor window is freely resizable (default `910 x 760`, minimum `760 x 560`)
+The editor window is freely resizable (default `960 x 820`, minimum `760 x 560`)
 and scrolls in both directions. The title and footer use the embedded
 `Resources/airman.ttf` font, so it does not need to be installed on the system.
+The dark red theme uses a black connection console, a rounded canvas and the
+full-saturation 15-colour patch palette.
 
-- Channels without a group flow in a responsive grid at the top of the canvas.
+- Fixture groups flow first on the canvas; ungrouped channels follow in a
+  responsive grid, fixed in channel-number order. Boxes never overlap.
 - The **Group** field of the patch editor creates fixture groups automatically.
-  Each group becomes a movable box, and its name is shown in the box header.
-- Drag a group box by its header. Right-click or double-click the header to open
-  the colour dialog for the group background. Use the `-`/`+` button to collapse
-  or expand it. Group position, colour and collapse state are saved with the
-  project.
+  Each group becomes a box with a coloured header (name, `S`/`M` buttons).
+- Drag a group by its header to reorder it: the other groups move back and the
+  order is saved with the project. Right-click or double-click the header to
+  open the group colour dialog. Groups cannot be collapsed.
+- In **Live colour mix** mode (the default) the group body is black and follows
+  the current channel levels; the header always keeps the group colour. In
+  manual mode the whole box uses the group colour. Empty groups are removed
+  automatically when the patch is loaded or applied.
 - Every channel strip has `S` (solo) and `M` (mute) buttons. Group headers have
   the same pair. Group solo/mute are host-automatable parameters; channel solo/
   mute are UI state stored in the plugin state (they are deliberately not
@@ -81,23 +87,30 @@ and scrolls in both directions. The title and footer use the embedded
   `mute = channel mute || group mute`. If any effective solo is active, only
   soloed channels receive output. Mute always wins over solo.
 - The **Hide unpatched** toggle hides every channel without a patch label.
-- **Export JSON** and **Import JSON** sit next to **Patch** in the toolbar and
-  exchange the whole patch.
+- **Import Patch Settings** and **Export Patch Settings** sit above each other on
+  the right and exchange the whole patch.
 
 Click a channel label (or the **Patch** button) to edit the metadata for a DMX
 channel:
 
-- channel label
+- channel label (placeholder `e.g. Color, Fog`)
 - fixture name
-- fixture group
-- title colour (palette quick pick plus a full colour dialog)
-- brightness-bar outline colour (full colour dialog)
+- fixture group, either typed or picked from the existing groups
+- title colour, shared by the title and the brightness bar (palette quick pick
+  plus a full colour dialog)
 - free-form notes
 
+The patch dialog has **Clear** (empty the fields but keep the dialog open),
+**Cancel** (discard) and **Apply** (store and close). The palette sits directly
+next to the colour button, and a chosen colour is applied immediately and
+verbatim, without a contrast fallback.
+
+The brightness bar is black at value 0 and blends towards the full channel
+colour at 255. The mouse wheel and touchpad do not change DMX levels.
+
 The colour dialog provides a colour field, a hex field (6 or 8 digits, alpha
-allowed) and RGBA inputs. If a title colour becomes unreadable against its
-background, the title falls back to the default text colour. Group text
-automatically switches between light and dark for the chosen background.
+allowed) and RGBA inputs. Group text automatically switches between light and
+dark for the chosen background.
 
 Fields show placeholder text until you type. Patch data is stored in the plugin
 state (the same state that contains the DMX parameters), so it is saved and
@@ -115,26 +128,24 @@ restored with the DAW project.
       "label": "Front left",
       "fixture": "PAR 64",
       "group": "Front",
-      "colour": "446CB3",
-      "outlineColour": "B40A5B",
+      "colour": "FF0000",
       "notes": ""
     }
   ],
   "groups": [
     {
       "name": "Front",
-      "x": 240,
-      "y": 120,
-      "backgroundColour": "013243",
-      "collapsed": false
+      "order": 0,
+      "backgroundColour": "351010",
+      "liveBackground": true
     }
   ]
 }
 ```
 
-Older files written by Garage Lights use the `garage-lights-patch` marker and
-remain importable. Version 1 files also have no `groups` array and no
-`outlineColour`. Solo/mute state is never written to JSON.
+The format marker is `envelight-patch`; files with the old
+`garage-lights-patch` marker are rejected. Solo/mute state is never written to
+JSON.
 
 ## Host parameters and Ableton Live
 

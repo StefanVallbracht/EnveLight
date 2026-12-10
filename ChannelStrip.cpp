@@ -9,10 +9,12 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
 {
     slider.setSliderStyle (juce::Slider::LinearBarVertical);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    slider.setColour (juce::Slider::backgroundColourId, juce::Colour (0x40000000));
-    slider.setColour (juce::Slider::trackColourId, juce::Colour (0x66000000));
+    slider.setColour (juce::Slider::backgroundColourId, juce::Colours::black);
+    slider.setColour (juce::Slider::trackColourId, juce::Colours::white);
     slider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
     slider.setPopupDisplayEnabled (false, false, nullptr);
+    // Touchpad and mouse wheel should not change a DMX level by accident.
+    slider.setScrollWheelEnabled (false);
     addAndMakeVisible (slider);
 
     sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -61,14 +63,11 @@ void ChannelStrip::refresh()
 {
     const auto& info = patch.getChannel (channel);
 
-    const auto defaultText = juce::Colours::white;
-    const auto requested = ColourUtils::fromHex (info.colour, defaultText);
-    titleColour = ColourUtils::ensureReadable (requested, backdrop, defaultText, 3.0f);
+    // The chosen colour is used verbatim: title, bar fill and bar frame all
+    // share it, so a single colour selector is enough.
+    titleColour = ColourUtils::fromHex (info.colour, juce::Colours::white);
 
-    outlineColour = info.outlineColour.isNotEmpty()
-                      ? ColourUtils::fromHex (info.outlineColour, titleColour.withAlpha (0.6f))
-                      : titleColour.withAlpha (0.55f);
-
+    slider.setColour (juce::Slider::trackColourId, titleColour);
     slider.setColour (juce::Slider::thumbColourId, titleColour);
 
     updateButtonsFromProcessor();
@@ -103,11 +102,11 @@ void ChannelStrip::paint (juce::Graphics& g)
     g.drawFittedText (label, titleArea.reduced (2, 0),
                       juce::Justification::centred, 2);
 
-    // Frame around the brightness bar.
+    // Frame around the brightness bar, in the same colour as the title.
     if (slider.getWidth() > 0 && slider.getHeight() > 0)
     {
         const auto frame = slider.getBounds().toFloat().expanded (1.0f);
-        g.setColour (outlineColour);
+        g.setColour (titleColour.withAlpha (0.75f));
         g.drawRoundedRectangle (frame, 3.0f, 1.0f);
     }
 }

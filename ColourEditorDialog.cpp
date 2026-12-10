@@ -9,7 +9,7 @@ namespace
         editor.setMultiLine (false);
         editor.setJustification (juce::Justification::centred);
         editor.setInputRestrictions (maxCharacters);
-        editor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff1b1b1d));
+        editor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff2A0A0A));
         editor.setColour (juce::TextEditor::textColourId, juce::Colours::white);
         editor.setColour (juce::TextEditor::outlineColourId, juce::Colours::white.withAlpha (0.2f));
         editor.setFont (juce::FontOptions { 15.0f });
@@ -54,6 +54,20 @@ ColourEditorDialog::ColourEditorDialog()
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (okButton);
 
+    for (auto* button : { &resetButton, &cancelButton })
+    {
+        button->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3A0D0D));
+        button->setColour (juce::TextButton::textColourOffId, juce::Colour (0xffD8BEBE));
+    }
+
+    okButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff960019));
+    okButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
+
+    addChildComponent (liveMixButton);
+    liveMixButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    liveMixButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff960019));
+    liveMixButton.setTooltip ("Follow the current channel levels instead of the manual colour");
+
     resetButton.onClick = [this]
     {
         selector.setCurrentColour (fallback, juce::sendNotification);
@@ -78,9 +92,35 @@ void ColourEditorDialog::open (const juce::String& headingText,
     heading = headingText;
     fallback = fallbackColour;
     onAccept = std::move (callback);
+    onGroupAccept = nullptr;
+    groupMode = false;
+    liveMixButton.setVisible (false);
 
     selector.setCurrentColour (initialColour, juce::dontSendNotification);
     updateFieldsFromColour();
+    resized();
+    setVisible (true);
+    toFront (true);
+    repaint();
+}
+
+void ColourEditorDialog::openGroup (const juce::String& headingText,
+                                    juce::Colour initialColour,
+                                    juce::Colour fallbackColour,
+                                    bool liveMix,
+                                    GroupAcceptCallback callback)
+{
+    heading = headingText;
+    fallback = fallbackColour;
+    onAccept = nullptr;
+    onGroupAccept = std::move (callback);
+    groupMode = true;
+    liveMixButton.setToggleState (liveMix, juce::dontSendNotification);
+    liveMixButton.setVisible (true);
+
+    selector.setCurrentColour (initialColour, juce::dontSendNotification);
+    updateFieldsFromColour();
+    resized();
     setVisible (true);
     toFront (true);
     repaint();
@@ -88,7 +128,7 @@ void ColourEditorDialog::open (const juce::String& headingText,
 
 void ColourEditorDialog::paint (juce::Graphics& g)
 {
-    g.setColour (juce::Colour (0xff1c1c1e).withAlpha (0.98f));
+    g.setColour (juce::Colour (0xff220707).withAlpha (0.98f));
     g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 8.0f);
 
     g.setColour (juce::Colours::white.withAlpha (0.35f));
@@ -105,7 +145,7 @@ void ColourEditorDialog::resized()
     auto area = getLocalBounds().reduced (14);
     area.removeFromTop (30);
 
-    selector.setBounds (area.removeFromTop (238));
+    selector.setBounds (area.removeFromTop (groupMode ? 196 : 238));
     area.removeFromTop (10);
 
     auto hexRow = area.removeFromTop (28);
@@ -131,6 +171,9 @@ void ColourEditorDialog::resized()
     okButton.setBounds (buttonRow.removeFromRight (84));
     buttonRow.removeFromRight (8);
     cancelButton.setBounds (buttonRow.removeFromRight (84));
+
+    if (groupMode)
+        liveMixButton.setBounds (area.removeFromTop (26).withTrimmedTop (10));
 }
 
 void ColourEditorDialog::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -189,7 +232,16 @@ void ColourEditorDialog::applyRgbaFields()
 void ColourEditorDialog::accept()
 {
     const auto colour = selector.getCurrentColour();
+    const auto liveMix = liveMixButton.getToggleState();
     setVisible (false);
+
+    if (groupMode)
+    {
+        if (onGroupAccept != nullptr)
+            onGroupAccept (colour, liveMix);
+
+        return;
+    }
 
     if (onAccept != nullptr)
         onAccept (colour);

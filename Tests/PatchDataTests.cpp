@@ -21,8 +21,7 @@ namespace
         info.label = "Front left";
         info.fixture = "PAR 64";
         info.group = "Front";
-        info.colour = "446CB3";
-        info.outlineColour = "B40A5B";
+        info.colour = "FF0000";
         info.notes = "Hangs on bar 2";
         return info;
     }
@@ -31,10 +30,8 @@ namespace
     {
         PatchData::GroupInfo info;
         info.name = "Front";
-        info.x = 240;
-        info.y = 120;
-        info.backgroundColour = "013243";
-        info.collapsed = true;
+        info.backgroundColour = "351010";
+        info.liveBackground = false;
         return info;
     }
 
@@ -59,9 +56,7 @@ namespace
         expect (patch.getChannel (7).label == "Front left", "label was stored");
         expect (patch.getChannel (7).fixture == "PAR 64", "fixture was stored");
         expect (patch.getChannel (7).group == "Front", "group was stored");
-        expect (patch.getChannel (7).colour == "446CB3", "title colour was stored");
-        expect (patch.getChannel (7).outlineColour == "B40A5B",
-                "outline colour was stored");
+        expect (patch.getChannel (7).colour == "FF0000", "colour was stored");
         expect (patch.getChannel (7).notes == "Hangs on bar 2", "notes were stored");
 
         // A group is created implicitly by the channel's Group field.
@@ -92,15 +87,16 @@ namespace
         expect (front != nullptr, "createGroup returns a group");
         expect (patch.getNumGroups() == 1, "createGroup adds one group");
         expect (patch.getGroupNames()[0] == "Front", "group names are trimmed");
+        expect (front->order == 0, "the first group gets order 0");
 
         auto group = makeGroup();
-        group.y = 200;
+        group.liveBackground = true;
         patch.touchGroup (group);
 
         const auto* stored = patch.findGroup ("Front");
         expect (stored != nullptr, "touchGroup finds the existing group");
-        expect (stored->y == 200, "touchGroup updates the position");
-        expect (stored->collapsed, "touchGroup updates the collapse state");
+        expect (stored->liveBackground, "touchGroup updates the live mode");
+        expect (stored->order == 0, "touchGroup keeps the order");
 
         patch.setChannel (3, makeInfo());
         patch.setChannel (4, makeInfo());
@@ -112,6 +108,51 @@ namespace
         expect (patch.findGroup ("Front") == nullptr, "the old group name is gone");
         expect (patch.findGroup ("Stage") != nullptr, "the new group exists");
         expect (patch.getGroupNames().size() == 1, "rename keeps one group");
+    }
+
+    void testGroupOrder()
+    {
+        PatchData patch;
+
+        for (int index = 0; index < 4; ++index)
+        {
+            patch.createGroup ("G" + juce::String (index));
+            auto info = makeInfo();
+            info.group = "G" + juce::String (index);
+            patch.setChannel (index + 1, info);
+        }
+
+        expect (patch.getGroupNames().joinIntoString (",") == "G0,G1,G2,G3",
+                "groups start in creation order");
+
+        expect (patch.moveGroup ("G3", 0), "a group can move to the front");
+        expect (patch.getGroupNames().joinIntoString (",") == "G3,G0,G1,G2",
+                "the other groups move back");
+
+        expect (patch.getGroupIndex ("G1") == 2, "getGroupIndex follows the order");
+        expect (! patch.moveGroup ("G1", 2), "moving onto the same slot is a no-op");
+
+        expect (patch.moveGroup ("G0", 99), "out-of-range targets are clamped");
+        expect (patch.getGroupNames().joinIntoString (",") == "G3,G1,G2,G0",
+                "the group is appended at the end");
+
+        for (int index = 0; index < patch.getNumGroups(); ++index)
+            expect (patch.getGroups()[static_cast<size_t> (index)].order == index,
+                    "orders stay sequential");
+    }
+
+    void testPruneEmptyGroups()
+    {
+        PatchData patch;
+        patch.setChannel (1, makeInfo());
+
+        expect (patch.getNumGroups() == 1, "a grouped channel creates its group");
+
+        patch.clearChannel (1);
+        expect (patch.getNumGroups() == 1, "clearing the channel keeps the group");
+
+        patch.pruneEmptyGroups();
+        expect (patch.getNumGroups() == 0, "prune removes the empty group");
     }
 
     void testValueTreeRoundTrip()
@@ -128,14 +169,15 @@ namespace
         const auto tree = original.toValueTree();
         expect (tree.getType().toString() == "Patch", "tree root is Patch");
         expect (tree.getNumChildren() == 3, "channels and groups are written");
+        expect (! tree.getChild (2).hasProperty ("x"), "positions are no longer stored");
+        expect (! tree.getChild (2).hasProperty ("collapsed"),
+                "collapse state is no longer stored");
 
         PatchData restored;
         restored.fromValueTree (tree);
 
         expect (restored.getChannel (12).label == "Front left",
                 "ValueTree keeps the label");
-        expect (restored.getChannel (12).outlineColour == "B40A5B",
-                "ValueTree keeps the outline colour");
         expect (restored.getChannel (12).notes == "Hangs on bar 2",
                 "ValueTree keeps the notes");
         expect (restored.getChannel (13).solo, "ValueTree keeps solo");
@@ -143,10 +185,10 @@ namespace
 
         const auto* group = restored.findGroup ("Front");
         expect (group != nullptr, "ValueTree keeps the group");
-        expect (group->x == 240 && group->y == 120, "ValueTree keeps the position");
-        expect (group->backgroundColour == "013243",
+        expect (group->backgroundColour == "351010",
                 "ValueTree keeps the background colour");
-        expect (group->collapsed, "ValueTree keeps the collapse state");
+        expect (! group->liveBackground, "ValueTree keeps the live mode");
+        expect (group->order == 0, "ValueTree keeps the order");
 
         restored.fromValueTree (juce::ValueTree());
         expect (restored.getChannel (12).isEmpty(),
@@ -171,7 +213,9 @@ namespace
         expect (! json.contains ("garage-lights-patch"),
                 "JSON no longer writes the legacy format marker");
         expect (json.contains ("\"version\": 2"), "JSON is version 2");
-        expect (json.contains ("outlineColour"), "JSON contains the outline colour");
+        expect (! json.contains ("outlineColour"), "JSON no longer stores an outline colour");
+        expect (json.contains ("\"liveBackground\""), "JSON contains the live mode");
+        expect (json.contains ("\"order\""), "JSON contains the group order");
         expect (json.contains ("\"groups\""), "JSON contains the groups");
         expect (! json.contains ("\"solo\""), "JSON never exports solo");
         expect (! json.contains ("\"mute\""), "JSON never exports mute");
@@ -181,77 +225,47 @@ namespace
 
         expect (restored.getChannel (1).label == "Front left",
                 "JSON keeps the first channel");
-        expect (restored.getChannel (1).outlineColour == "B40A5B",
-                "JSON keeps the outline colour");
         expect (restored.getChannel (PatchData::numChannels).fixture == "PAR 64",
                 "JSON keeps the last channel");
         expect (! restored.getChannel (1).solo, "JSON import leaves solo alone");
 
         const auto* group = restored.findGroup ("Front");
         expect (group != nullptr, "JSON keeps the group");
-        expect (group->backgroundColour == "013243",
-                "JSON keeps the group colour");
-        expect (group->collapsed, "JSON keeps the collapse state");
+        expect (group->backgroundColour == "351010", "JSON keeps the group colour");
+        expect (! group->liveBackground, "JSON keeps the live mode");
 
         PatchData untouched;
         untouched.setChannel (3, makeInfo());
 
         expect (! untouched.fromJson ("{}"), "JSON without a format marker is rejected");
         expect (! untouched.fromJson ("not json"), "malformed JSON is rejected");
-        expect (! untouched.fromJson ("{\"format\":\"garage-lights-patch\"}"),
-                "legacy JSON without channels is rejected");
 
-        expect (untouched.getChannel (3).label == "Front left",
-                "a rejected import leaves the patch unchanged");
-
-        const auto legacyJson = juce::String (R"({
+        expect (! untouched.fromJson (R"({
             "format": "garage-lights-patch",
             "version": 2,
             "channels": [ { "channel": 4, "label": "Legacy" } ]
-        })");
-        PatchData legacy;
-        expect (legacy.fromJson (legacyJson),
-                "legacy garage-lights-patch files remain importable");
-        expect (legacy.getChannel (4).label == "Legacy",
-                "legacy JSON is imported into the new patch");
-    }
+        })"), "the legacy format marker is rejected");
 
-    void testVersionOneImport()
-    {
-        const auto json = juce::String (R"({
-            "format": "garage-lights-patch",
-            "version": 1,
-            "channels": [
-                { "channel": 2, "label": "Old", "colour": "446CB3", "group": "Legacy" }
-            ]
-        })");
-
-        PatchData patch;
-        expect (patch.fromJson (json), "version 1 JSON is accepted");
-        expect (patch.getChannel (2).label == "Old", "version 1 label is imported");
-        expect (patch.getChannel (2).colour == "446CB3",
-                "version 1 title colour is imported");
-        expect (patch.getChannel (2).outlineColour.isEmpty(),
-                "version 1 has no outline colour");
-        expect (patch.findGroup ("Legacy") != nullptr,
-                "version 1 group is recreated from the channel");
+        expect (untouched.getChannel (3).label == "Front left",
+                "a rejected import leaves the patch unchanged");
     }
 
     void testJsonFiltering()
     {
         const auto json = juce::String (R"({
-            "format": "garage-lights-patch",
+            "format": "envelight-patch",
             "version": 2,
             "channels": [
-                { "channel": 2, "label": "Valid" },
+                { "channel": 2, "label": "Valid", "group": "Keep" },
                 { "channel": 0, "label": "Too small" },
                 { "channel": 513, "label": "Too large" },
                 "not an object"
             ],
             "groups": [
-                { "name": "Keep", "x": 10, "y": 20 },
-                { "name": "", "x": 0, "y": 0 },
-                { "name": "Keep", "x": 99, "y": 99 }
+                { "name": "Keep", "order": 0 },
+                { "name": "", "order": 1 },
+                { "name": "Keep", "order": 2 },
+                { "name": "Empty", "order": 3 }
             ]
         })");
 
@@ -259,7 +273,7 @@ namespace
         expect (patch.fromJson (json), "JSON with mixed entries is accepted");
         expect (patch.getChannel (2).label == "Valid", "valid entry is imported");
         expect (patch.getChannel (1).isEmpty(), "out-of-range entries are ignored");
-        expect (patch.getNumGroups() == 1, "empty/duplicate groups are ignored");
+        expect (patch.getNumGroups() == 1, "empty, duplicate and unused groups are dropped");
         expect (patch.getGroupNames()[0] == "Keep", "the valid group is imported");
     }
 
@@ -285,7 +299,12 @@ namespace
 
         expect (names.size() == hexes.size(), "colour names and hexes have equal size");
         expect (hexes[0].isEmpty(), "the first colour is none");
-        expect (hexes.size() == 10, "palette size is stable");
+        expect (hexes.size() == 16, "palette size is None plus 15 colours");
+        expect (hexes[1] == "FF0000", "red is fully saturated");
+        expect (hexes.contains ("FFFF00"), "yellow is part of the palette");
+        expect (hexes.contains ("FFFFFF"), "white is part of the palette");
+        expect (hexes.contains ("808080"), "grey is part of the palette");
+        expect (hexes.contains ("000000"), "black is part of the palette");
 
         expect (PatchData::normaliseColourHex ("#a1b2c3") == "A1B2C3",
                 "six-digit hex is normalised");
@@ -304,9 +323,10 @@ int main()
     testDefaults();
     testSetAndClear();
     testGroupManagement();
+    testGroupOrder();
+    testPruneEmptyGroups();
     testValueTreeRoundTrip();
     testJsonRoundTrip();
-    testVersionOneImport();
     testJsonFiltering();
     testGroupLimit();
     testColourPalette();

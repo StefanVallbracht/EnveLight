@@ -12,6 +12,7 @@ class ColourEditorDialog : public juce::Component,
 {
 public:
     using AcceptCallback = std::function<void (juce::Colour)>;
+    using GroupAcceptCallback = std::function<void (juce::Colour, bool liveMix)>;
 
     ColourEditorDialog();
     ~ColourEditorDialog() override;
@@ -20,6 +21,13 @@ public:
                juce::Colour initialColour,
                juce::Colour fallbackColour,
                AcceptCallback onAccept);
+
+    // Group variant: adds the "Live colour mix" switch and reports its state.
+    void openGroup (const juce::String& headingText,
+                    juce::Colour initialColour,
+                    juce::Colour fallbackColour,
+                    bool liveMix,
+                    GroupAcceptCallback onAccept);
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -36,6 +44,8 @@ private:
     juce::String heading;
     juce::Colour fallback;
     AcceptCallback onAccept;
+    GroupAcceptCallback onGroupAccept;
+    bool groupMode = false;
     bool updatingFields = false;
 
     juce::ColourSelector selector { juce::ColourSelector::showAlphaChannel
@@ -54,6 +64,8 @@ private:
     juce::TextButton resetButton { "Reset" };
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton okButton { "OK" };
+
+    juce::ToggleButton liveMixButton { "Live colour mix" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ColourEditorDialog)
 };

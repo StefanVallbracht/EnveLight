@@ -23,7 +23,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     setLookAndFeel (&myLookAndFeel);
     setResizable (true, true);
     setResizeLimits (760, 560, 4096, 4096);
-    setSize (910, 760);
+    setSize (960, 820);
 
     airmanTypeface = juce::Typeface::createSystemTypefaceFor (BinaryData::airman_ttf,
                                                               BinaryData::airman_ttfSize);
@@ -40,6 +40,13 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     viewport.setScrollBarsShown (true, true);
     viewport.setScrollBarThickness (12);
 
+    for (auto* bar : { &viewport.getVerticalScrollBar(), &viewport.getHorizontalScrollBar() })
+    {
+        bar->setColour (juce::ScrollBar::backgroundColourId, juce::Colours::transparentBlack);
+        bar->setColour (juce::ScrollBar::thumbColourId, gp.panelOutlineColour);
+        bar->setColour (juce::ScrollBar::trackColourId, juce::Colours::transparentBlack);
+    }
+
     canvas.onOpenPatch = [this] (int channel) { openPatchEditor (channel); };
     canvas.onEditGroupColour = [this] (const juce::String& name) { editGroupColour (name); };
 
@@ -47,15 +54,27 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
                           &connectUsbButton, &disconnectButton, &blackoutButton })
         addAndMakeVisible (button);
 
+    for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
+                          &connectUsbButton, &disconnectButton })
+    {
+        button->setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
+        button->setColour (juce::TextButton::buttonOnColourId, gp.buttonOnColour);
+        button->setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
+        button->setColour (juce::TextButton::textColourOnId, gp.buttonTextOnColour);
+    }
+
+    exportButton.setButtonText ("Export Patch Settings");
+    importButton.setButtonText ("Import Patch Settings");
+
     hideUnpatchedButton.setClickingTogglesState (true);
     hideUnpatchedButton.setTooltip ("Hide channels that have no patch label");
-    hideUnpatchedButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff446CB3));
-    hideUnpatchedButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
 
     blackoutButton.setClickingTogglesState (true);
     blackoutButton.setTooltip ("Send zero to every DMX channel");
-    blackoutButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd34b4b));
-    blackoutButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+    blackoutButton.setColour (juce::TextButton::buttonColourId, juce::Colours::black);
+    blackoutButton.setColour (juce::TextButton::buttonOnColourId, gp.buttonOnColour);
+    blackoutButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
+    blackoutButton.setColour (juce::TextButton::textColourOnId, gp.buttonTextOnColour);
 
     patchButton.onClick = [this] { togglePatchEditor(); };
     hideUnpatchedButton.onClick = [this]
@@ -109,6 +128,22 @@ void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
 
     updateConnectionStatus();
 
+    // Rounded canvas behind the transparent viewport.
+    const auto canvasBounds = viewport.getBounds().toFloat();
+    g.setColour (gp.canvasBackgroundColour);
+    g.fillRoundedRectangle (canvasBounds, 10.0f);
+    g.setColour (gp.canvasOutlineColour);
+    g.drawRoundedRectangle (canvasBounds.reduced (0.5f), 10.0f, 1.0f);
+
+    // Black connection console.
+    if (! consoleArea.isEmpty())
+    {
+        g.setColour (gp.consoleBackgroundColour);
+        g.fillRoundedRectangle (consoleArea.toFloat(), 4.0f);
+        g.setColour (gp.canvasOutlineColour);
+        g.drawRoundedRectangle (consoleArea.toFloat(), 4.0f, 1.0f);
+    }
+
     gp.drawTitle (g, titleArea.reduced (14, 0), "EnveLight 2");
     gp.drawConsoleText (g, consoleArea, consoleText);
     gp.drawFooter (g, footerArea.reduced (14, 0));
@@ -119,30 +154,43 @@ void EnveLightAudioProcessorEditor::resized()
     auto area = getLocalBounds();
 
     titleArea = area.removeFromTop (76);
-    toolbarArea = area.removeFromTop (74);
+    toolbarArea = area.removeFromTop (88);
     footerArea = area.removeFromBottom (34);
 
-    auto bar = toolbarArea.reduced (12, 6);
+    auto bar = toolbarArea.reduced (12, 8);
 
-    auto firstRow = bar.removeFromTop (28);
-    patchButton.setBounds (firstRow.removeFromLeft (80));
-    firstRow.removeFromLeft (8);
-    hideUnpatchedButton.setBounds (firstRow.removeFromLeft (132));
-    firstRow.removeFromLeft (8);
-    exportButton.setBounds (firstRow.removeFromLeft (108));
-    firstRow.removeFromLeft (8);
-    importButton.setBounds (firstRow.removeFromLeft (108));
+    // Left: double-height blackout plus stacked Patch / Hide unpatched.
+    auto left = bar.removeFromLeft (268);
+    blackoutButton.setBounds (left.removeFromLeft (120));
+    left.removeFromLeft (8);
 
+    const auto stackHeight = (left.getHeight() - 6) / 2;
+    patchButton.setBounds (left.removeFromTop (stackHeight));
+    left.removeFromTop (6);
+    hideUnpatchedButton.setBounds (left.removeFromTop (stackHeight));
+
+    // Right: import above export.
+    bar.removeFromLeft (12);
+    auto right = bar.removeFromRight (176);
+    importButton.setBounds (right.removeFromTop (28));
+    right.removeFromTop (6);
+    exportButton.setBounds (right.removeFromTop (28));
+
+    // Middle: console with centred connect/disconnect underneath.
+    bar.removeFromLeft (12);
+    consoleArea = bar.removeFromTop (38);
     bar.removeFromTop (6);
 
-    auto secondRow = bar.removeFromTop (28);
-    connectUsbButton.setBounds (secondRow.removeFromLeft (118));
-    secondRow.removeFromLeft (8);
-    disconnectButton.setBounds (secondRow.removeFromLeft (102));
-    secondRow.removeFromLeft (8);
-    blackoutButton.setBounds (secondRow.removeFromLeft (96));
-    secondRow.removeFromLeft (10);
-    consoleArea = secondRow;
+    auto connRow = bar.removeFromTop (28);
+    constexpr int connectWidth = 112;
+    constexpr int disconnectWidth = 96;
+    constexpr int connGap = 8;
+    const auto connWidth = connectWidth + connGap + disconnectWidth;
+    const auto connX = connRow.getX() + (connRow.getWidth() - connWidth) / 2;
+
+    connectUsbButton.setBounds (connX, connRow.getY(), connectWidth, connRow.getHeight());
+    disconnectButton.setBounds (connX + connectWidth + connGap, connRow.getY(),
+                                disconnectWidth, connRow.getHeight());
 
     viewport.setBounds (area.reduced (12, 4));
     canvas.setAvailableWidth (viewport.getMaximumVisibleWidth());
@@ -236,29 +284,36 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
     if (group == nullptr)
         return;
 
+    const auto fallback = juce::Colour (0xff351010);
     const auto initial = group->backgroundColour.isEmpty()
-                           ? juce::Colour (0xff353535)
-                           : ColourUtils::fromHex (group->backgroundColour,
-                                                   juce::Colour (0xff353535));
+                           ? fallback
+                           : ColourUtils::fromHex (group->backgroundColour, fallback);
+    const auto liveBackground = group->liveBackground;
 
     juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
 
-    showColourDialog ("Group: " + groupName, initial, juce::Colour (0xff353535),
-                      [safeThis, groupName] (juce::Colour colour) mutable
-                      {
-                          if (safeThis == nullptr)
-                              return;
+    colourDialog.openGroup ("Group: " + groupName, initial, fallback, liveBackground,
+                            [safeThis, groupName] (juce::Colour colour, bool liveMix) mutable
+                            {
+                                if (safeThis == nullptr)
+                                    return;
 
-                          auto& currentPatch = safeThis->processor.getPatch();
+                                auto& currentPatch = safeThis->processor.getPatch();
 
-                          if (auto* currentGroup = currentPatch.findGroup (groupName))
-                          {
-                              auto copy = *currentGroup;
-                              copy.backgroundColour = ColourUtils::toHex (colour);
-                              currentPatch.touchGroup (copy);
-                              safeThis->processor.patchChanged();
-                          }
-                      });
+                                if (auto* currentGroup = currentPatch.findGroup (groupName))
+                                {
+                                    auto copy = *currentGroup;
+                                    copy.backgroundColour = ColourUtils::toHex (colour);
+                                    copy.liveBackground = liveMix;
+                                    currentPatch.touchGroup (copy);
+                                    safeThis->processor.patchChanged();
+                                }
+                            });
+
+    colourDialog.setBounds ((getWidth() - colourDialog.getWidth()) / 2,
+                            (getHeight() - colourDialog.getHeight()) / 2,
+                            colourDialog.getWidth(), colourDialog.getHeight());
+    colourDialog.toFront (true);
 }
 
 void EnveLightAudioProcessorEditor::showColourDialog (

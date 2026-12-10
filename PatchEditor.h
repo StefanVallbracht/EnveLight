@@ -31,11 +31,11 @@ public:
 private:
     void buttonClicked (juce::Button* button) override;
     void loadFields();
+    void refreshGroupBox();
     void commit();
-    void clearCurrent();
-    void updateColourButtons();
-    void chooseTitleColour();
-    void chooseOutlineColour();
+    void applyColour (juce::Colour colour);
+    void clearFields();
+    void updateColourButton();
 
     PatchData& patch;
     int channel = 1;
@@ -46,16 +46,15 @@ private:
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
     juce::TextEditor groupEditor;
+    juce::ComboBox groupBox;
     juce::TextEditor notesEditor;
     juce::ComboBox colourBox;
-    juce::TextButton titleColourButton { "Title colour..." };
-    juce::TextButton outlineColourButton { "Outline colour..." };
-    juce::TextButton applyButton { "Apply" };
+    juce::TextButton colourButton { "Colour..." };
     juce::TextButton clearButton { "Clear" };
-    juce::TextButton closeButton { "Close" };
+    juce::TextButton cancelButton { "Cancel" };
+    juce::TextButton applyButton { "Apply" };
 
-    juce::String titleHex;
-    juce::String outlineHex;
+    juce::String colourHex;
     bool updatingFields = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchEditor)

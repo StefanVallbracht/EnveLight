@@ -19,8 +19,7 @@ public:
         juce::String label;
         juce::String fixture;
         juce::String group;
-        juce::String colour;        // "" or RRGGBB / RRGGBBAA title colour
-        juce::String outlineColour; // "" or RRGGBB / RRGGBBAA fader frame colour
+        juce::String colour; // "" or RRGGBB / RRGGBBAA; drives the title and bar
         juce::String notes;
 
         // Performance state. Stored in the plugin state, but never exported to
@@ -31,7 +30,7 @@ public:
         bool hasMetadata() const noexcept
         {
             return label.isNotEmpty() || fixture.isNotEmpty() || group.isNotEmpty()
-                || colour.isNotEmpty() || outlineColour.isNotEmpty() || notes.isNotEmpty();
+                || colour.isNotEmpty() || notes.isNotEmpty();
         }
 
         bool isEmpty() const noexcept
@@ -43,10 +42,9 @@ public:
     struct GroupInfo
     {
         juce::String name;
-        int x = -1; // -1 means "not positioned yet"
-        int y = -1;
+        int order = -1;                // -1 means "append at the end"
         juce::String backgroundColour; // "" or RRGGBB / RRGGBBAA
-        bool collapsed = false;
+        bool liveBackground = true;    // body follows the channel levels
     };
 
     PatchData();
@@ -64,6 +62,9 @@ public:
     GroupInfo* createGroup (const juce::String& name);
     bool renameGroup (const juce::String& oldName, const juce::String& newName);
     void touchGroup (const GroupInfo& info);
+    bool moveGroup (const juce::String& name, int newIndex);
+    int getGroupIndex (const juce::String& name) const noexcept;
+    void pruneEmptyGroups();
     juce::StringArray getGroupNames() const;
 
     juce::ValueTree toValueTree() const;
@@ -82,6 +83,7 @@ public:
 
 private:
     void ensureGroup (const juce::String& name);
+    void renumberGroups();
 
     std::array<ChannelInfo, numChannels> channels {};
     std::vector<GroupInfo> groups;

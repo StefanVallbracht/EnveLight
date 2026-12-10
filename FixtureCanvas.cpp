@@ -1,12 +1,14 @@
 #include "FixtureCanvas.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
+#include <vector>
 
 namespace
 {
     constexpr int canvasMargin = 16;
-    constexpr juce::uint32 canvasBackground = 0xff5c6868;
+    constexpr juce::uint32 canvasBackground = 0xff320A0A;
 }
 
 FixtureCanvas::FixtureCanvas (EnveLightAudioProcessor& processorToUse,
@@ -14,7 +16,9 @@ FixtureCanvas::FixtureCanvas (EnveLightAudioProcessor& processorToUse,
     : processor (processorToUse),
       valueTreeState (valueTreeStateToUse)
 {
-    setOpaque (true);
+    // The editor paints the rounded canvas background behind the viewport, so
+    // the canvas itself only draws the dot grid.
+    setOpaque (false);
 }
 
 FixtureCanvas::~FixtureCanvas() = default;
@@ -46,6 +50,7 @@ void FixtureCanvas::rebuild()
 {
     freeStrips.clear();
     boxes.clear();
+    draggedBox = nullptr;
     removeAllChildren();
 
     auto& patch = processor.getPatch();
@@ -73,6 +78,16 @@ void FixtureCanvas::rebuild()
         {
             if (onEditGroupColour != nullptr)
                 onEditGroupColour (name);
+        };
+
+        box->onDragStart = [this] (FixtureBox& dragged)
+        {
+            draggedBox = &dragged;
+        };
+
+        box->onDragEnd = [this] (FixtureBox& dragged)
+        {
+            finishBoxDrag (dragged);
         };
 
         addAndMakeVisible (*box);
@@ -110,16 +125,6 @@ void FixtureCanvas::rebuild()
         freeStrips.push_back (std::move (strip));
     }
 
-    if (hideUnpatched)
-    {
-        boxes.erase (std::remove_if (boxes.begin(), boxes.end(),
-                                     [] (const std::unique_ptr<FixtureBox>& box)
-                                     {
-                                         return box->getChannelCount() == 0;
-                                     }),
-                     boxes.end());
-    }
-
     layoutContent();
 }
 
@@ -141,6 +146,40 @@ void FixtureCanvas::layoutContent()
     int contentRight = baseWidth;
     int contentBottom = canvasMargin;
 
+    // Groups (patched fixtures) come first.
+    int flowX = canvasMargin;
+    int flowY = canvasMargin;
+    int flowRowHeight = 0;
+
+    for (auto& box : boxes)
+    {
+        const auto boxColumns = box->getPreferredColumns();
+        const auto width = FixtureBox::widthForColumns (boxColumns);
+        const auto height = FixtureBox::heightForChannels (box->getChannelCount(),
+                                                           boxColumns);
+
+        if (flowX > canvasMargin && flowX + width > baseWidth - canvasMargin)
+        {
+            flowX = canvasMargin;
+            flowY += flowRowHeight + gap;
+            flowRowHeight = 0;
+        }
+
+        box->setBounds (flowX, flowY, width, height);
+        box->layoutStrips (boxColumns);
+
+        flowX += width + gap;
+        flowRowHeight = juce::jmax (flowRowHeight, height);
+
+        contentRight = juce::jmax (contentRight, flowX - gap + canvasMargin);
+    }
+
+    if (! boxes.empty())
+        contentBottom = flowY + flowRowHeight;
+
+    // Ungrouped channels follow in a responsive grid.
+    const int freeTop = contentBottom + canvasMargin;
+
     for (int index = 0; index < static_cast<int> (freeStrips.size()); ++index)
     {
         const auto column = index % columns;
@@ -148,69 +187,69 @@ void FixtureCanvas::layoutContent()
 
         freeStrips[static_cast<size_t> (index)]->setBounds (
             canvasMargin + column * (stripWidth + gap),
-            canvasMargin + row * (stripHeight + gap),
+            freeTop + row * (stripHeight + gap),
             stripWidth, stripHeight);
     }
 
     if (! freeStrips.empty())
     {
         const auto rows = (static_cast<int> (freeStrips.size()) + columns - 1) / columns;
-        contentBottom = canvasMargin + rows * (stripHeight + gap) - gap;
+        contentBottom = freeTop + rows * (stripHeight + gap) - gap;
     }
 
-    int flowX = canvasMargin;
-    int flowY = contentBottom + canvasMargin;
-    int flowRowHeight = 0;
+    setSize (contentRight, juce::jmax (contentBottom + canvasMargin, 320));
+}
+
+void FixtureCanvas::finishBoxDrag (FixtureBox& box)
+{
+    if (draggedBox == &box)
+        draggedBox = nullptr;
+
+    const auto centre = box.getBounds().getCentre();
+
+    juce::StringArray visibleNames;
+
+    for (const auto& other : boxes)
+        visibleNames.add (other->getGroupName());
+
+    int before = 0;
+
+    for (const auto& other : boxes)
+    {
+        if (other.get() == &box)
+            continue;
+
+        const auto otherCentre = other->getBounds().getCentre();
+        const auto sameRow = std::abs (otherCentre.y - centre.y)
+                             < FixtureBox::stripHeight / 3;
+
+        const auto isBefore = sameRow ? otherCentre.x < centre.x
+                                      : otherCentre.y < centre.y;
+
+        if (isBefore)
+            ++before;
+    }
 
     auto& patch = processor.getPatch();
+    auto patchIndex = patch.getNumGroups();
 
-    for (auto& box : boxes)
+    if (before < visibleNames.size())
+        patchIndex = patch.getGroupIndex (visibleNames[before]);
+
+    if (patch.moveGroup (box.getGroupName(), patchIndex))
     {
-        const auto boxColumns = box->getPreferredColumns();
-        const auto width = FixtureBox::widthForColumns (boxColumns);
-        const auto height = FixtureBox::heightForChannels (box->getChannelCount(),
-                                                           boxColumns,
-                                                           box->isCollapsed());
-
-        int x = -1;
-        int y = -1;
-
-        if (const auto* group = patch.findGroup (box->getGroupName()))
-        {
-            x = group->x;
-            y = group->y;
-        }
-
-        if (x < 0 || y < 0)
-        {
-            if (flowX > canvasMargin && flowX + width > baseWidth - canvasMargin)
-            {
-                flowX = canvasMargin;
-                flowY += flowRowHeight + gap;
-                flowRowHeight = 0;
-            }
-
-            x = flowX;
-            y = flowY;
-            flowX += width + gap;
-            flowRowHeight = juce::jmax (flowRowHeight, height);
-        }
-
-        box->setBounds (x, y, width, height);
-        box->layoutStrips (boxColumns);
-
-        contentRight = juce::jmax (contentRight, x + width + canvasMargin);
-        contentBottom = juce::jmax (contentBottom, y + height + canvasMargin);
+        processor.patchChanged();
     }
-
-    setSize (contentRight, juce::jmax (contentBottom, 320));
+    else
+    {
+        // Dropped onto its own slot: snap back to the computed position.
+        layoutContent();
+    }
 }
 
 void FixtureCanvas::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (canvasBackground));
-
-    // A faint dot grid makes the draggable canvas easier to read.
+    // A faint dot grid makes the canvas easier to read.
     g.setColour (juce::Colours::white.withAlpha (0.05f));
 
     for (int y = canvasMargin; y < getHeight(); y += 24)

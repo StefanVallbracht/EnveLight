@@ -16,7 +16,6 @@ namespace
         object->setProperty ("fixture", info.fixture);
         object->setProperty ("group", info.group);
         object->setProperty ("colour", info.colour);
-        object->setProperty ("outlineColour", info.outlineColour);
         object->setProperty ("notes", info.notes);
         return object;
     }
@@ -25,10 +24,9 @@ namespace
     {
         juce::DynamicObject::Ptr object = new juce::DynamicObject();
         object->setProperty ("name", info.name);
-        object->setProperty ("x", info.x);
-        object->setProperty ("y", info.y);
+        object->setProperty ("order", info.order);
         object->setProperty ("backgroundColour", info.backgroundColour);
-        object->setProperty ("collapsed", info.collapsed);
+        object->setProperty ("liveBackground", info.liveBackground);
         return object;
     }
 
@@ -116,6 +114,7 @@ PatchData::GroupInfo* PatchData::createGroup (const juce::String& name)
 
     GroupInfo info;
     info.name = trimmed;
+    info.order = static_cast<int> (groups.size());
     groups.push_back (info);
     return &groups.back();
 }
@@ -154,6 +153,7 @@ bool PatchData::renameGroup (const juce::String& oldName, const juce::String& ne
             if (channel.group == oldTrimmed)
                 channel.group = newTrimmed;
 
+        renumberGroups();
         juce::ignoreUnused (existing);
         return true;
     }
@@ -176,8 +176,10 @@ void PatchData::touchGroup (const GroupInfo& info)
 
     if (auto* existing = findGroup (trimmed))
     {
+        const auto previousOrder = existing->order;
         *existing = info;
         existing->name = trimmed;
+        existing->order = info.order >= 0 ? info.order : previousOrder;
         return;
     }
 
@@ -186,7 +188,67 @@ void PatchData::touchGroup (const GroupInfo& info)
 
     auto copy = info;
     copy.name = trimmed;
+    copy.order = static_cast<int> (groups.size());
     groups.push_back (copy);
+}
+
+int PatchData::getGroupIndex (const juce::String& name) const noexcept
+{
+    const auto trimmed = name.trim();
+
+    for (int index = 0; index < static_cast<int> (groups.size()); ++index)
+        if (groups[static_cast<size_t> (index)].name == trimmed)
+            return index;
+
+    return -1;
+}
+
+bool PatchData::moveGroup (const juce::String& name, int newIndex)
+{
+    const auto current = getGroupIndex (name);
+
+    if (current < 0 || groups.empty())
+        return false;
+
+    const auto target = juce::jlimit (0, static_cast<int> (groups.size()) - 1, newIndex);
+
+    if (target == current)
+        return false;
+
+    const auto copy = groups[static_cast<size_t> (current)];
+    groups.erase (groups.begin() + current);
+    groups.insert (groups.begin() + target, copy);
+    renumberGroups();
+    return true;
+}
+
+void PatchData::pruneEmptyGroups()
+{
+    std::vector<juce::String> used;
+
+    for (const auto& channel : channels)
+        if (channel.group.isNotEmpty()
+            && std::find (used.begin(), used.end(), channel.group) == used.end())
+            used.push_back (channel.group);
+
+    const auto previousSize = groups.size();
+
+    groups.erase (std::remove_if (groups.begin(), groups.end(),
+                                  [&used] (const GroupInfo& info)
+                                  {
+                                      return std::find (used.begin(), used.end(), info.name)
+                                             == used.end();
+                                  }),
+                  groups.end());
+
+    if (groups.size() != previousSize)
+        renumberGroups();
+}
+
+void PatchData::renumberGroups()
+{
+    for (int index = 0; index < static_cast<int> (groups.size()); ++index)
+        groups[static_cast<size_t> (index)].order = index;
 }
 
 juce::StringArray PatchData::getGroupNames() const
@@ -217,7 +279,6 @@ juce::ValueTree PatchData::toValueTree() const
         child.setProperty ("fixture", info.fixture, nullptr);
         child.setProperty ("group", info.group, nullptr);
         child.setProperty ("colour", info.colour, nullptr);
-        child.setProperty ("outlineColour", info.outlineColour, nullptr);
         child.setProperty ("notes", info.notes, nullptr);
         child.setProperty ("solo", info.solo, nullptr);
         child.setProperty ("mute", info.mute, nullptr);
@@ -231,10 +292,9 @@ juce::ValueTree PatchData::toValueTree() const
 
         juce::ValueTree child (groupTreeType);
         child.setProperty ("name", group.name, nullptr);
-        child.setProperty ("x", group.x, nullptr);
-        child.setProperty ("y", group.y, nullptr);
+        child.setProperty ("order", group.order, nullptr);
         child.setProperty ("backgroundColour", group.backgroundColour, nullptr);
-        child.setProperty ("collapsed", group.collapsed, nullptr);
+        child.setProperty ("liveBackground", group.liveBackground, nullptr);
         tree.addChild (child, -1, nullptr);
     }
 
@@ -248,7 +308,9 @@ void PatchData::fromValueTree (const juce::ValueTree& tree)
     if (! tree.isValid() || tree.getType() != juce::Identifier (patchTreeType))
         return;
 
-    // Groups first, so their positions/colours survive the channel pass.
+    // Groups first, so their order/colours survive the channel pass.
+    int fallbackOrder = 0;
+
     for (const auto& child : tree)
     {
         if (child.getType() != juce::Identifier (groupTreeType))
@@ -256,14 +318,23 @@ void PatchData::fromValueTree (const juce::ValueTree& tree)
 
         GroupInfo info;
         info.name = child.getProperty ("name", {}).toString().trim();
-        info.x = static_cast<int> (child.getProperty ("x", -1));
-        info.y = static_cast<int> (child.getProperty ("y", -1));
+        info.order = static_cast<int> (child.getProperty ("order", fallbackOrder));
         info.backgroundColour = child.getProperty ("backgroundColour", {}).toString();
-        info.collapsed = static_cast<bool> (child.getProperty ("collapsed", false));
+        info.liveBackground = static_cast<bool> (child.getProperty ("liveBackground", true));
 
         if (info.name.isNotEmpty())
+        {
             touchGroup (info);
+            ++fallbackOrder;
+        }
     }
+
+    std::stable_sort (groups.begin(), groups.end(),
+                      [] (const GroupInfo& first, const GroupInfo& second)
+                      {
+                          return first.order < second.order;
+                      });
+    renumberGroups();
 
     for (const auto& child : tree)
     {
@@ -280,12 +351,13 @@ void PatchData::fromValueTree (const juce::ValueTree& tree)
         info.fixture = child.getProperty ("fixture", {}).toString();
         info.group = child.getProperty ("group", {}).toString();
         info.colour = child.getProperty ("colour", {}).toString();
-        info.outlineColour = child.getProperty ("outlineColour", {}).toString();
         info.notes = child.getProperty ("notes", {}).toString();
         info.solo = static_cast<bool> (child.getProperty ("solo", false));
         info.mute = static_cast<bool> (child.getProperty ("mute", false));
         setChannel (channel, info);
     }
+
+    pruneEmptyGroups();
 }
 
 juce::String PatchData::toJson() const
@@ -333,10 +405,7 @@ bool PatchData::fromJson (const juce::String& json)
 
     const auto format = root != nullptr ? root->getProperty ("format").toString() : juce::String();
 
-    // Files written before the EnveLight rename use the legacy marker and
-    // remain importable.
-    if (root == nullptr
-        || (format != "envelight-patch" && format != "garage-lights-patch"))
+    if (root == nullptr || format != "envelight-patch")
         return false;
 
     const auto* channelArray = root->getProperty ("channels").getArray();
@@ -348,6 +417,8 @@ bool PatchData::fromJson (const juce::String& json)
 
     if (const auto* groupArray = root->getProperty ("groups").getArray())
     {
+        int fallbackOrder = 0;
+
         for (const auto& entry : *groupArray)
         {
             const auto* object = entry.getDynamicObject();
@@ -357,14 +428,34 @@ bool PatchData::fromJson (const juce::String& json)
 
             GroupInfo info;
             info.name = object->getProperty ("name").toString().trim();
-            info.x = static_cast<int> (object->getProperty ("x"));
-            info.y = static_cast<int> (object->getProperty ("y"));
+            const auto orderProperty = object->getProperty ("order");
+
+            if (! orderProperty.isVoid())
+                info.order = static_cast<int> (orderProperty);
+
             info.backgroundColour = object->getProperty ("backgroundColour").toString();
-            info.collapsed = static_cast<bool> (object->getProperty ("collapsed"));
+
+            const auto liveProperty = object->getProperty ("liveBackground");
+
+            if (! liveProperty.isVoid())
+                info.liveBackground = static_cast<bool> (liveProperty);
 
             if (info.name.isNotEmpty())
+            {
+                if (info.order < 0)
+                    info.order = fallbackOrder;
+
                 imported.touchGroup (info);
+                ++fallbackOrder;
+            }
         }
+
+        std::stable_sort (imported.groups.begin(), imported.groups.end(),
+                          [] (const GroupInfo& first, const GroupInfo& second)
+                          {
+                              return first.order < second.order;
+                          });
+        imported.renumberGroups();
     }
 
     for (const auto& entry : *channelArray)
@@ -384,13 +475,12 @@ bool PatchData::fromJson (const juce::String& json)
         info.fixture = object->getProperty ("fixture").toString();
         info.group = object->getProperty ("group").toString();
         info.colour = object->getProperty ("colour").toString();
-        info.outlineColour = object->getProperty ("outlineColour").toString();
         info.notes = object->getProperty ("notes").toString();
 
-        // Older files may use the pre-1.1 "colour" field; it is still the
-        // title colour, so nothing needs migrating beyond the new outline slot.
         imported.setChannel (channel, info);
     }
+
+    imported.pruneEmptyGroups();
 
     *this = imported;
     return true;
@@ -398,14 +488,16 @@ bool PatchData::fromJson (const juce::String& json)
 
 juce::StringArray PatchData::getColourNames()
 {
-    return { "None", "Cyan", "Pink", "Purple", "Deep teal", "Blue",
-             "Green", "Orange", "Gold", "Grey" };
+    return { "None", "Red", "Orange", "Yellow", "Green", "Spring", "Cyan",
+             "Azure", "Blue", "Violet", "Magenta", "Pink", "White",
+             "Light grey", "Grey", "Black" };
 }
 
 juce::StringArray PatchData::getColourHexes()
 {
-    return { "", "008B8B", "B40A5B", "674172", "013243", "446CB3",
-             "1E824C", "964B2D", "A57F26", "626E6E" };
+    return { "", "FF0000", "FF8000", "FFFF00", "00FF00", "00FF80", "00FFFF",
+             "0080FF", "0000FF", "8000FF", "FF00FF", "FF0080", "FFFFFF",
+             "C0C0C0", "808080", "000000" };
 }
 
 juce::String PatchData::normaliseColourHex (const juce::String& hex)

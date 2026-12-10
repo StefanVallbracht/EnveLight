@@ -22,25 +22,6 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
       groupName (nameToUse),
       slot (slotToUse)
 {
-    collapseButton.setClickingTogglesState (false);
-    collapseButton.setButtonText ("-");
-    collapseButton.setTooltip ("Collapse or expand this fixture");
-    collapseButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0x33000000));
-    collapseButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
-    collapseButton.onClick = [this]
-    {
-        setCollapsed (! collapsed);
-
-        if (auto* group = processor.getPatch().findGroup (groupName))
-        {
-            auto copy = *group;
-            copy.collapsed = collapsed;
-            processor.getPatch().touchGroup (copy);
-            processor.patchChanged();
-        }
-    };
-    addAndMakeVisible (collapseButton);
-
     soloButton.setClickingTogglesState (true);
     soloButton.setTooltip ("Solo this fixture group");
     soloButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff2b3131));
@@ -67,7 +48,9 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
 
     applyGroupState();
     setSize (widthForColumns (getPreferredColumns()),
-             heightForChannels (0, getPreferredColumns(), false));
+             heightForChannels (0, getPreferredColumns()));
+
+    startTimerHz (24);
 }
 
 FixtureBox::~FixtureBox() = default;
@@ -80,7 +63,7 @@ void FixtureBox::addChannel (int channel)
         if (onOpenPatch != nullptr)
             onOpenPatch (changedChannel);
     };
-    strip->setBackdropColour (background);
+    strip->setBackdropColour (bodyColour);
     addAndMakeVisible (*strip);
     strips.push_back (std::move (strip));
 }
@@ -97,11 +80,8 @@ int FixtureBox::widthForColumns (int columns)
     return juce::jmax (170, content);
 }
 
-int FixtureBox::heightForChannels (int count, int columns, bool isCollapsed)
+int FixtureBox::heightForChannels (int count, int columns)
 {
-    if (isCollapsed)
-        return headerHeight;
-
     const auto safeColumns = juce::jmax (1, columns);
     const auto rows = juce::jmax (1, (count + safeColumns - 1) / safeColumns);
 
@@ -124,19 +104,13 @@ void FixtureBox::layoutStrips (int columns)
         strip->setBounds (boxPadding + column * (stripWidth + stripGap),
                           bodyTop + row * (stripHeight + stripGap),
                           stripWidth, stripHeight);
-        strip->setVisible (! collapsed);
         ++index;
     }
 }
 
-void FixtureBox::setCollapsed (bool shouldBeCollapsed)
+void FixtureBox::refreshGroupState()
 {
-    collapsed = shouldBeCollapsed;
-
-    for (auto& strip : strips)
-        strip->setVisible (! collapsed);
-
-    collapseButton.setButtonText (collapsed ? "+" : "-");
+    applyGroupState();
     resized();
     repaint();
 }
@@ -147,70 +121,110 @@ void FixtureBox::applyGroupState()
 
     if (group != nullptr)
     {
-        collapsed = group->collapsed;
-        background = group->backgroundColour.isNotEmpty()
-                       ? ColourUtils::fromHex (group->backgroundColour, juce::Colour (0xff353535))
-                       : juce::Colour (0xff353535);
+        liveBackground = group->liveBackground;
+        groupColour = group->backgroundColour.isNotEmpty()
+                        ? ColourUtils::fromHex (group->backgroundColour,
+                                                juce::Colour (0xff351010))
+                        : juce::Colour (0xff351010);
     }
     else
     {
-        collapsed = false;
-        background = juce::Colour (0xff353535);
+        liveBackground = true;
+        groupColour = juce::Colour (0xff351010);
     }
 
-    textColour = ColourUtils::readableTextColour (background.withAlpha (1.0f));
-    collapseButton.setButtonText (collapsed ? "+" : "-");
-    collapseButton.setColour (juce::TextButton::textColourOffId, textColour);
-
+    bodyColour = liveBackground ? computeLiveBodyColour() : groupColour;
+    textColour = ColourUtils::readableTextColour (groupColour.withAlpha (1.0f));
     updateChildrenColours();
+}
+
+juce::Colour FixtureBox::computeLiveBodyColour() const
+{
+    if (strips.empty())
+        return juce::Colours::black;
+
+    float sumWeight = 0.0f;
+    float sumRed = 0.0f;
+    float sumGreen = 0.0f;
+    float sumBlue = 0.0f;
+    float levelSum = 0.0f;
+
+    for (const auto& strip : strips)
+    {
+        const auto level = juce::jlimit (0.0f, 1.0f, strip->getLevel01());
+        const auto colour = strip->getSignalColour();
+
+        sumWeight += level;
+        sumRed += colour.getFloatRed() * level;
+        sumGreen += colour.getFloatGreen() * level;
+        sumBlue += colour.getFloatBlue() * level;
+        levelSum += level;
+    }
+
+    if (sumWeight <= 0.0f)
+        return juce::Colours::black;
+
+    const auto mixed = juce::Colour::fromFloatRGBA (sumRed / sumWeight,
+                                                    sumGreen / sumWeight,
+                                                    sumBlue / sumWeight,
+                                                    1.0f);
+    const auto averageLevel = juce::jlimit (0.0f, 1.0f,
+                                            levelSum / static_cast<float> (strips.size()));
+
+    return juce::Colours::black.interpolatedWith (mixed, averageLevel);
 }
 
 void FixtureBox::updateChildrenColours()
 {
     for (auto& strip : strips)
-        strip->setBackdropColour (background);
+        strip->setBackdropColour (bodyColour);
+}
+
+void FixtureBox::timerCallback()
+{
+    if (! liveBackground)
+        return;
+
+    const auto nextBody = computeLiveBodyColour();
+
+    if (nextBody == bodyColour)
+        return;
+
+    bodyColour = nextBody;
+    updateChildrenColours();
+    repaint();
 }
 
 void FixtureBox::paint (juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat().reduced (0.5f);
 
-    g.setColour (background);
+    // Body: the group colour, or black with the live mix of the channels.
+    g.setColour (liveBackground ? bodyColour : groupColour);
     g.fillRoundedRectangle (bounds, 8.0f);
 
-    // Slightly lighter header band.
+    // Header band keeps the group colour, which gives the colour a purpose.
     auto header = getLocalBounds().removeFromTop (headerHeight).toFloat();
-    g.setColour (background.brighter (0.12f));
+    g.setColour (groupColour);
     g.fillRoundedRectangle (header.reduced (0.5f), 8.0f);
     g.fillRect (header.withTop (header.getBottom() - 8.0f));
 
-    g.setColour (background.contrasting (0.5f).withAlpha (0.45f));
+    g.setColour (groupColour.contrasting (0.5f).withAlpha (0.45f));
     g.drawRoundedRectangle (bounds, 8.0f, 1.0f);
 
     auto textArea = getLocalBounds().removeFromTop (headerHeight);
-    textArea.removeFromLeft (collapseButton.getWidth() + 6);
-    textArea.removeFromRight (soloButton.getWidth() + muteButton.getWidth() + 10);
+    textArea.removeFromRight (soloButton.getWidth() + muteButton.getWidth() + 12);
 
     g.setColour (textColour);
     g.setFont (juce::FontOptions { 15.0f, juce::Font::bold });
-    g.drawFittedText (groupName, textArea, juce::Justification::centredLeft, 1);
-
-    if (collapsed)
-    {
-        g.setColour (textColour.withAlpha (0.55f));
-        g.setFont (juce::FontOptions { 12.0f });
-        g.drawFittedText (juce::String (getChannelCount()) + " fixture(s)",
-                          getLocalBounds().reduced (10, 0).withTrimmedTop (headerHeight),
-                          juce::Justification::centred, 1);
-    }
+    g.drawFittedText (groupName, textArea.reduced (10, 0),
+                      juce::Justification::centredLeft, 1);
 }
 
 void FixtureBox::resized()
 {
     auto header = getLocalBounds().removeFromTop (headerHeight).reduced (4, 4);
 
-    collapseButton.setBounds (header.removeFromLeft (22));
-    header.removeFromRight (4);
     muteButton.setBounds (header.removeFromRight (24));
     header.removeFromRight (3);
     soloButton.setBounds (header.removeFromRight (24));
@@ -234,6 +248,10 @@ void FixtureBox::mouseDown (const juce::MouseEvent& event)
     dragging = true;
     dragStartScreen = event.getScreenPosition();
     dragStartBounds = getBounds();
+    toFront (false);
+
+    if (onDragStart != nullptr)
+        onDragStart (*this);
 }
 
 void FixtureBox::mouseDrag (const juce::MouseEvent& event)
@@ -251,6 +269,9 @@ void FixtureBox::mouseDrag (const juce::MouseEvent& event)
         newBounds.setY (0);
 
     setBounds (newBounds);
+
+    if (onDragMove != nullptr)
+        onDragMove (event.getScreenPosition());
 }
 
 void FixtureBox::mouseUp (const juce::MouseEvent&)
@@ -260,12 +281,6 @@ void FixtureBox::mouseUp (const juce::MouseEvent&)
 
     dragging = false;
 
-    if (auto* group = processor.getPatch().findGroup (groupName))
-    {
-        auto copy = *group;
-        copy.x = getX();
-        copy.y = getY();
-        processor.getPatch().touchGroup (copy);
-        processor.patchChanged();
-    }
+    if (onDragEnd != nullptr)
+        onDragEnd (*this);
 }

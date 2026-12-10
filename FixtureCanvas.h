@@ -10,8 +10,9 @@
 #include "FixtureBox.h"
 #include "PluginProcessor.h"
 
-// The 2D scrollable canvas. Ungrouped channels flow in a responsive grid at
-// the top; fixture boxes are absolutely positioned and can be dragged.
+// The scrollable canvas. Fixture groups flow first (in their saved order and
+// can be reordered by dragging their header); ungrouped channels follow in a
+// responsive grid.
 class FixtureCanvas : public juce::Component
 {
 public:
@@ -32,12 +33,14 @@ public:
 
 private:
     void layoutContent();
+    void finishBoxDrag (FixtureBox& box);
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
 
     std::vector<std::unique_ptr<ChannelStrip>> freeStrips;
     std::vector<std::unique_ptr<FixtureBox>> boxes;
+    FixtureBox* draggedBox = nullptr;
 
     int availableWidth = 900;
     bool hideUnpatched = false;

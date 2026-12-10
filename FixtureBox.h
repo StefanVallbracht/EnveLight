@@ -10,9 +10,11 @@
 #include "ChannelStrip.h"
 #include "PluginProcessor.h"
 
-// A movable fixture box: title row with solo/mute and collapse, plus the
-// channel strips that belong to the group.
-class FixtureBox : public juce::Component
+// A fixture group: coloured header with name and solo/mute, plus the channel
+// strips that belong to the group. The body either uses the group colour or,
+// in live mode, follows the current channel levels.
+class FixtureBox : public juce::Component,
+                   private juce::Timer
 {
 public:
     static constexpr int stripWidth = 52;
@@ -33,16 +35,18 @@ public:
     int getPreferredColumns() const noexcept;
 
     static int widthForColumns (int columns);
-    static int heightForChannels (int count, int columns, bool isCollapsed);
+    static int heightForChannels (int count, int columns);
 
     void layoutStrips (int columns);
-    void setCollapsed (bool shouldBeCollapsed);
-    bool isCollapsed() const noexcept { return collapsed; }
+    void refreshGroupState();
 
     const juce::String& getGroupName() const noexcept { return groupName; }
 
     std::function<void (int)> onOpenPatch;
     std::function<void (const juce::String&)> onEditColour;
+    std::function<void (FixtureBox&)> onDragStart;
+    std::function<void (juce::Point<int>)> onDragMove;
+    std::function<void (FixtureBox&)> onDragEnd;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -51,20 +55,22 @@ public:
     void mouseUp (const juce::MouseEvent& event) override;
 
 private:
+    void timerCallback() override;
     void applyGroupState();
     void updateChildrenColours();
+    juce::Colour computeLiveBodyColour() const;
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
     juce::String groupName;
     int slot = 0;
 
-    bool collapsed = false;
-    juce::Colour background { 0xff353535 };
+    juce::Colour groupColour { 0xff351010 };
+    juce::Colour bodyColour { 0xff351010 };
     juce::Colour textColour { 0xffffffff };
+    bool liveBackground = true;
 
     std::vector<std::unique_ptr<ChannelStrip>> strips;
-    juce::TextButton collapseButton;
     juce::TextButton soloButton { "S" };
     juce::TextButton muteButton { "M" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> soloAttachment;

@@ -23,6 +23,9 @@ public:
     void setBackdropColour (juce::Colour newBackdrop);
     void refresh();
 
+    float getLevel01() const noexcept { return static_cast<float> (slider.getValue()) / 255.0f; }
+    juce::Colour getSignalColour() const noexcept { return titleColour; }
+
     std::function<void (int)> onOpenPatch;
 
     void paint (juce::Graphics& g) override;
@@ -41,9 +44,8 @@ private:
     juce::TextButton soloButton { "S" };
     juce::TextButton muteButton { "M" };
 
-    juce::Colour backdrop { 0xff5c6868 };
+    juce::Colour backdrop { 0xff320A0A };
     juce::Colour titleColour { 0xffffffff };
-    juce::Colour outlineColour { 0xd9ffffff };
 
     static constexpr int titleHeight = 16;
     static constexpr int buttonHeight = 16;
