@@ -42,6 +42,9 @@ public:
     juce::Colour buttonTextOffColour = juce::Colour (0xffD8BEBE);
     juce::Colour buttonTextOnColour = juce::Colours::white;
 
+    // Connection status button.
+    juce::Colour buttonConnectedColour = juce::Colour (0xff1B5E20);
+
     juce::Colour pluginFaceColours[NUMBER_COLORS] = {
         juce::Colour (0xffFF0000), juce::Colour (0xffFF8000), juce::Colour (0xffFFFF00),
         juce::Colour (0xff00FF00), juce::Colour (0xff00FF80), juce::Colour (0xff00FFFF),
@@ -57,7 +60,7 @@ public:
     juce::Font fontH4 { juce::FontOptions { 12.0f } };
     juce::Font fontBody { juce::FontOptions { 15.0f } };
     juce::Font fontSmall { juce::FontOptions { 11.0f } };
-    juce::Font fontConsole { juce::FontOptions { "Consolas", 15.0f, juce::Font::plain } };
+    juce::Font fontConsole { juce::FontOptions { "Consolas", 14.0f, juce::Font::plain } };
 
     juce::Colour faceColour (int colourId) const
     {
@@ -163,7 +166,7 @@ public:
     {
         g.setColour (juce::Colour (0xffE6C4C4));
         g.setFont (fontConsole);
-        g.drawFittedText (text, area.reduced (12, 8), juce::Justification::centred, 3);
+        g.drawFittedText (text, area.reduced (12, 8), juce::Justification::centred, 2);
     }
 };
 
@@ -198,11 +201,19 @@ public:
                                                  ? juce::TextButton::textColourOnId
                                                  : juce::TextButton::textColourOffId);
 
+        auto font = juce::Font (juce::FontOptions { juce::jmax (11.0f,
+                                                                static_cast<float> (button.getHeight()) * 0.52f),
+                                                    juce::Font::plain });
+        const auto area = button.getLocalBounds().reduced (8, 2);
+        const auto text = button.getButtonText();
+        const auto textWidth = juce::GlyphArrangement::getStringWidth (font, text);
+
+        if (textWidth > static_cast<float> (area.getWidth()) && textWidth > 1.0f)
+            font = font.withHeight (font.getHeight() * static_cast<float> (area.getWidth()) / textWidth);
+
         g.setColour (colour);
-        g.setFont (juce::FontOptions { juce::jmax (11.0f, static_cast<float> (button.getHeight()) * 0.52f),
-                                       juce::Font::plain });
-        g.drawFittedText (button.getButtonText(), button.getLocalBounds().reduced (4, 1),
-                          juce::Justification::centred, 2);
+        g.setFont (font);
+        g.drawFittedText (text, area, juce::Justification::centred, 1);
     }
 
     // Brightness bars: black track, channel colour with alpha proportional to

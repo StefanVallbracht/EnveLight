@@ -68,6 +68,13 @@ and scrolls in both directions. The title and footer use the embedded
 The dark red theme uses a black connection console, a rounded canvas and the
 full-saturation 15-colour patch palette.
 
+The toolbar stacks the double-height **Blackout** next to **Patch** and
+**Hide unpatched**, shows the connection status in the black console and keeps
+**Import Patch Settings** / **Export Patch Settings** on the right. A single
+**Connect** button both connects and disconnects the DMX interface; it turns
+green and reads **Connected** while the device is open. Blackout is only
+available while connected and is released on disconnect.
+
 - Fixture groups flow first on the canvas; ungrouped channels follow in a
   responsive grid, fixed in channel-number order. Boxes never overlap.
 - The **Group** field of the patch editor creates fixture groups automatically.

@@ -51,11 +51,11 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     canvas.onEditGroupColour = [this] (const juce::String& name) { editGroupColour (name); };
 
     for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
-                          &connectUsbButton, &disconnectButton, &blackoutButton })
+                          &connectButton, &blackoutButton })
         addAndMakeVisible (button);
 
     for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
-                          &connectUsbButton, &disconnectButton })
+                          &connectButton })
     {
         button->setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
         button->setColour (juce::TextButton::buttonOnColourId, gp.buttonOnColour);
@@ -75,7 +75,6 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     blackoutButton.setColour (juce::TextButton::buttonOnColourId, gp.buttonOnColour);
     blackoutButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
     blackoutButton.setColour (juce::TextButton::textColourOnId, gp.buttonTextOnColour);
-
     patchButton.onClick = [this] { togglePatchEditor(); };
     hideUnpatchedButton.onClick = [this]
     {
@@ -83,27 +82,39 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     };
     exportButton.onClick = [this] { exportJson(); };
     importButton.onClick = [this] { importJson(); };
-    connectUsbButton.onClick = [this]
+    connectButton.onClick = [this]
     {
         auto& usb = processor.getUsbDmxPro();
 
-        if (! usb.isConnected())
+        connectionFailed = false;
+
+        if (usb.isConnected())
+        {
+            usb.disconnect();
+            processor.blackout.store (false);
+            blackoutButton.setToggleState (false, juce::dontSendNotification);
+        }
+        else
         {
             usb.connect();
             connectAttempt = true;
-            repaint();
         }
-    };
-    disconnectButton.onClick = [this]
-    {
-        processor.getUsbDmxPro().disconnect();
-        connectAttempt = false;
+
         repaint();
     };
     blackoutButton.onClick = [this]
     {
+        if (! processor.getUsbDmxPro().isConnected())
+        {
+            blackoutButton.setToggleState (false, juce::dontSendNotification);
+            processor.blackout.store (false);
+            return;
+        }
+
         processor.blackout.store (blackoutButton.getToggleState());
     };
+
+    blackoutButton.setToggleState (processor.blackout.load(), juce::dontSendNotification);
 
     addChildComponent (patchEditor);
     addChildComponent (colourDialog);
@@ -153,8 +164,10 @@ void EnveLightAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
 
+    const bool narrow = getWidth() < 920;
+
     titleArea = area.removeFromTop (76);
-    toolbarArea = area.removeFromTop (88);
+    toolbarArea = area.removeFromTop (narrow ? 104 : 88);
     footerArea = area.removeFromBottom (34);
 
     auto bar = toolbarArea.reduced (12, 8);
@@ -169,28 +182,45 @@ void EnveLightAudioProcessorEditor::resized()
     left.removeFromTop (6);
     hideUnpatchedButton.setBounds (left.removeFromTop (stackHeight));
 
-    // Right: import above export.
-    bar.removeFromLeft (12);
-    auto right = bar.removeFromRight (176);
-    importButton.setBounds (right.removeFromTop (28));
-    right.removeFromTop (6);
-    exportButton.setBounds (right.removeFromTop (28));
+    if (narrow)
+    {
+        // Compact fallback: console full width, connect button underneath.
+        bar.removeFromLeft (12);
 
-    // Middle: console with centred connect/disconnect underneath.
-    bar.removeFromLeft (12);
-    consoleArea = bar.removeFromTop (38);
-    bar.removeFromTop (6);
+        auto right = bar.removeFromRight (176);
+        right = right.withSizeKeepingCentre (176, juce::jmin (right.getHeight(), 62));
+        importButton.setBounds (right.removeFromTop (28));
+        right.removeFromTop (6);
+        exportButton.setBounds (right.removeFromTop (28));
 
-    auto connRow = bar.removeFromTop (28);
-    constexpr int connectWidth = 112;
-    constexpr int disconnectWidth = 96;
-    constexpr int connGap = 8;
-    const auto connWidth = connectWidth + connGap + disconnectWidth;
-    const auto connX = connRow.getX() + (connRow.getWidth() - connWidth) / 2;
+        bar.removeFromRight (12);
+        consoleArea = bar.removeFromTop (50);
+        bar.removeFromTop (6);
 
-    connectUsbButton.setBounds (connX, connRow.getY(), connectWidth, connRow.getHeight());
-    disconnectButton.setBounds (connX + connectWidth + connGap, connRow.getY(),
-                                disconnectWidth, connRow.getHeight());
+        const auto connRow = bar.removeFromTop (28);
+        connectButton.setBounds (connRow.getCentreX() - 56, connRow.getY(),
+                                 112, connRow.getHeight());
+    }
+    else
+    {
+        // Wide: console next to a bottom-aligned connect button, import/export
+        // in a column on the far right.
+        bar.removeFromLeft (24);
+
+        auto right = bar.removeFromRight (176);
+        right = right.withSizeKeepingCentre (176, 62);
+        importButton.setBounds (right.removeFromTop (28));
+        right.removeFromTop (6);
+        exportButton.setBounds (right.removeFromTop (28));
+
+        bar.removeFromRight (24);
+
+        auto connectArea = bar.removeFromRight (112);
+        connectButton.setBounds (connectArea.removeFromBottom (33));
+
+        bar.removeFromRight (12);
+        consoleArea = bar;
+    }
 
     viewport.setBounds (area.reduced (12, 4));
     canvas.setAvailableWidth (viewport.getMaximumVisibleWidth());
@@ -222,37 +252,50 @@ void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcas
 void EnveLightAudioProcessorEditor::updateConnectionStatus()
 {
     auto& usb = processor.getUsbDmxPro();
+    const auto connected = usb.isConnected();
 
     if (connectAttempt)
     {
-        if (usb.isConnected())
-            connectUsbButton.setButtonText ("Connected");
-        else
-            consoleText = "Connection failed. Check the Enttec DMX USB Pro device and its FTDI driver.";
+        connectAttempt = false;
+        connectionFailed = ! connected;
     }
 
-    connectAttempt = false;
+    if (connected)
+        connectionFailed = false;
 
-    if (usb.isConnected())
+    // Blackout only makes sense while connected: drop it and grey the button
+    // out whenever the device is gone.
+    if (! connected && processor.blackout.load())
     {
-        connectUsbButton.setButtonText ("Connected");
+        processor.blackout.store (false);
+        blackoutButton.setToggleState (false, juce::dontSendNotification);
+    }
+
+    blackoutButton.setEnabled (connected);
+    blackoutButton.setAlpha (connected ? 1.0f : 0.45f);
+
+    if (connected)
+    {
+        connectButton.setButtonText ("Connected");
+        connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonConnectedColour);
+        connectButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
         consoleText = usb.getConnectionInfoString();
-    }
-    else if (usb.getDeviceCount() == 0)
-    {
-        connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection. Connect a USB DMX Pro compatible device and retry.";
-    }
-    else if (usb.getDeviceCount() == 1)
-    {
-        connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection. Found a compatible device - click Connect USB.";
     }
     else
     {
-        connectUsbButton.setButtonText ("Connect USB");
-        consoleText = "No connection. Found " + juce::String (usb.getDeviceCount())
-                    + " devices; disconnect all but one.";
+        connectButton.setButtonText ("Connect");
+        connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
+        connectButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
+
+        if (connectionFailed)
+            consoleText = "Connection failed. Check the Enttec DMX USB Pro device and its FTDI driver.";
+        else if (usb.getDeviceCount() == 0)
+            consoleText = "No connection. Connect a USB DMX Pro compatible device and retry.";
+        else if (usb.getDeviceCount() == 1)
+            consoleText = "No connection. Found a compatible device - click Connect.";
+        else
+            consoleText = "No connection. Found " + juce::String (usb.getDeviceCount())
+                        + " devices; disconnect all but one.";
     }
 }
 

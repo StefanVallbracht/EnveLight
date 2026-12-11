@@ -117,11 +117,11 @@ public:
 
     juce::String getConnectionInfoString() const
     {
-        return "Connection Successful!!! Firmware Version: "
+        return "Connected. - Firmware: "
              + juce::String (static_cast<int> (versionMSB)) + "."
              + juce::String (static_cast<int> (versionLSB))
-             + "\nConnection Latency: " + juce::String (static_cast<int> (latencyTimer))
-             + "\nRefresh Rate: " + juce::String (refreshRate);
+             + "\nLatency: " + juce::String (static_cast<int> (latencyTimer)) + " ms"
+             + " - Refresh Rate: " + juce::String (refreshRate) + " Hz";
     }
 
 private:

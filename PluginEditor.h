@@ -51,8 +51,7 @@ private:
     juce::TextButton hideUnpatchedButton { "Hide unpatched" };
     juce::TextButton exportButton { "Export Patch Settings" };
     juce::TextButton importButton { "Import Patch Settings" };
-    juce::TextButton connectUsbButton { "Connect USB" };
-    juce::TextButton disconnectButton { "Disconnect" };
+    juce::TextButton connectButton { "Connect" };
     juce::TextButton blackoutButton { "Blackout" };
 
     PatchEditor patchEditor;
@@ -65,6 +64,7 @@ private:
 
     juce::String consoleText;
     bool connectAttempt = false;
+    bool connectionFailed = false;
     int lastPatchChannel = 1;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
