@@ -18,7 +18,9 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
                    {
                        showColourDialog (heading, initial, fallback, std::move (onAccept));
                    },
-                   [this] { processor.patchChanged(); })
+                   [this] { processor.patchChanged(); },
+                   [this] { return hideUnpatchedButton.getToggleState(); },
+                   [this] (int channel) { lastPatchChannel = channel; })
 {
     setLookAndFeel (&myLookAndFeel);
     setResizable (true, true);
@@ -83,6 +85,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     hideUnpatchedButton.onClick = [this]
     {
         canvas.setHideUnpatched (hideUnpatchedButton.getToggleState());
+        patchEditor.refreshNavigation();
     };
     exportButton.onClick = [this] { exportJson(); };
     importButton.onClick = [this] { importJson(); };

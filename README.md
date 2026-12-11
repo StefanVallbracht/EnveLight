@@ -112,9 +112,13 @@ channel:
 - free-form notes
 
 The patch dialog has **Clear** (empty the fields but keep the dialog open),
-**Cancel** (discard) and **Apply** (store and close). The palette sits directly
-next to the colour button, and a chosen colour is applied immediately and
-verbatim, without a contrast fallback.
+**Cancel** (discard) and **Apply** (store and close). The `<` and `>` arrows in
+the top-right corner step to the previous or next channel and apply the current
+fields first; with **Hide unpatched** active they skip channels without a patch
+label. The palette sits directly next to the colour button, and a chosen colour
+is applied immediately and verbatim, without a contrast fallback. A custom
+colour that is not part of the palette shows as **None** in the dropdown while
+keeping its stored value in the colour button.
 
 The brightness bar is black at value 0 and blends towards the full channel
 colour at 255. The mouse wheel and touchpad do not change DMX levels.

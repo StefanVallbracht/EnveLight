@@ -16,14 +16,21 @@ public:
                                               juce::Colour initial,
                                               juce::Colour fallback,
                                               std::function<void (juce::Colour)> onAccept)>;
+    using HideUnpatchedProvider = std::function<bool()>;
 
     PatchEditor (PatchData& patchData,
                  ColourRequest colourRequest,
-                 std::function<void()> patchChanged);
+                 std::function<void()> patchChanged,
+                 HideUnpatchedProvider hideUnpatchedProvider,
+                 std::function<void (int)> channelChanged);
     ~PatchEditor() override;
 
     void setChannel (int channel);
     int getChannel() const noexcept { return channel; }
+
+    // Re-evaluates the previous/next arrow states, e.g. after "Hide unpatched"
+    // changed while the dialog is open.
+    void refreshNavigation();
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -37,12 +44,17 @@ private:
     void applyColour (juce::Colour colour);
     void clearFields();
     void updateColourButton();
+    void goToAdjacentChannel (int direction);
+    bool canGoToAdjacentChannel (int direction) const;
+    void updateNavigationButtons();
 
     PatchData& patch;
     int channel = 1;
 
     ColourRequest colourRequest;
     std::function<void()> onPatchChanged;
+    HideUnpatchedProvider hideUnpatched;
+    std::function<void (int)> onChannelChanged;
 
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
@@ -51,6 +63,8 @@ private:
     juce::ComboBox groupBox;
     juce::TextEditor notesEditor;
     juce::ComboBox colourBox;
+    juce::TextButton previousButton { "<" };
+    juce::TextButton nextButton { ">" };
     juce::TextButton colourButton { "Colour..." };
     juce::TextButton clearButton { "Clear" };
     juce::TextButton cancelButton { "Cancel" };

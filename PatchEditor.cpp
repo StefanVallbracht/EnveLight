@@ -7,6 +7,9 @@ namespace
     constexpr int rowHeight = 26;
     constexpr int rowGap = 6;
     constexpr int groupBoxWidth = 140;
+    constexpr int navButtonWidth = 30;
+    constexpr int navButtonGap = 6;
+    constexpr int navGroupWidth = navButtonWidth * 2 + navButtonGap;
 
     void configureEditor (juce::TextEditor& editor, bool multiLine,
                           const juce::String& placeholder)
@@ -32,10 +35,14 @@ namespace
 
 PatchEditor::PatchEditor (PatchData& patchData,
                           ColourRequest colourRequestToUse,
-                          std::function<void()> patchChanged)
+                          std::function<void()> patchChanged,
+                          HideUnpatchedProvider hideUnpatchedProvider,
+                          std::function<void (int)> channelChanged)
     : patch (patchData),
       colourRequest (std::move (colourRequestToUse)),
-      onPatchChanged (std::move (patchChanged))
+      onPatchChanged (std::move (patchChanged)),
+      hideUnpatched (std::move (hideUnpatchedProvider)),
+      onChannelChanged (std::move (channelChanged))
 {
     configureEditor (labelEditor, false, "e.g. Color, Fog");
     configureEditor (fixtureEditor, false, "e.g. PAR 64");
@@ -107,12 +114,18 @@ PatchEditor::PatchEditor (PatchData& patchData,
     addAndMakeVisible (clearButton);
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (applyButton);
+    addAndMakeVisible (previousButton);
+    addAndMakeVisible (nextButton);
 
     colourButton.setTooltip ("Choose the colour for the title and brightness bar");
     colourButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff960019));
     colourButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
 
-    for (auto* button : { &clearButton, &cancelButton, &applyButton })
+    previousButton.setTooltip ("Previous patch");
+    nextButton.setTooltip ("Next patch");
+
+    for (auto* button : { &clearButton, &cancelButton, &applyButton,
+                          &previousButton, &nextButton })
     {
         button->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3A0D0D));
         button->setColour (juce::TextButton::textColourOffId, juce::Colour (0xffD8BEBE));
@@ -122,9 +135,12 @@ PatchEditor::PatchEditor (PatchData& patchData,
     clearButton.addListener (this);
     cancelButton.addListener (this);
     applyButton.addListener (this);
+    previousButton.addListener (this);
+    nextButton.addListener (this);
 
     setSize (440, 400);
     loadFields();
+    updateNavigationButtons();
 }
 
 PatchEditor::~PatchEditor()
@@ -133,13 +149,21 @@ PatchEditor::~PatchEditor()
     clearButton.removeListener (this);
     cancelButton.removeListener (this);
     applyButton.removeListener (this);
+    previousButton.removeListener (this);
+    nextButton.removeListener (this);
 }
 
 void PatchEditor::setChannel (int newChannel)
 {
     channel = juce::jlimit (1, PatchData::numChannels, newChannel);
     loadFields();
+    updateNavigationButtons();
     repaint();
+}
+
+void PatchEditor::refreshNavigation()
+{
+    updateNavigationButtons();
 }
 
 void PatchEditor::paint (juce::Graphics& g)
@@ -153,12 +177,17 @@ void PatchEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions { 18.0f, juce::Font::bold });
     g.drawFittedText ("Patch - Channel " + juce::String (channel),
-                      14, 8, getWidth() - 28, 26,
+                      14, 8, getWidth() - 28 - navGroupWidth - 10, 26,
                       juce::Justification::centredLeft, 1);
 }
 
 void PatchEditor::resized()
 {
+    auto navRow = juce::Rectangle<int> (0, 8, getWidth() - 14, 26);
+    nextButton.setBounds (navRow.removeFromRight (navButtonWidth));
+    navRow.removeFromRight (navButtonGap);
+    previousButton.setBounds (navRow.removeFromRight (navButtonWidth));
+
     auto area = getLocalBounds().reduced (14);
     area.removeFromTop (32);
 
@@ -214,6 +243,14 @@ void PatchEditor::buttonClicked (juce::Button* button)
     {
         clearFields();
     }
+    else if (button == &previousButton)
+    {
+        goToAdjacentChannel (-1);
+    }
+    else if (button == &nextButton)
+    {
+        goToAdjacentChannel (1);
+    }
     else if (button == &colourButton)
     {
         if (colourRequest == nullptr)
@@ -231,8 +268,6 @@ void PatchEditor::buttonClicked (juce::Button* button)
                            if (safeThis == nullptr)
                                return;
 
-                           safeThis->colourHex = ColourUtils::toHex (colour);
-                           safeThis->updateColourButton();
                            safeThis->applyColour (colour);
                        });
     }
@@ -253,19 +288,6 @@ void PatchEditor::loadFields()
     refreshFixtureBox();
     refreshGroupBox();
 
-    const auto hexes = PatchData::getColourHexes();
-    int selectedId = 1;
-
-    for (int i = 1; i < hexes.size(); ++i)
-    {
-        if (hexes[i] == colourHex)
-        {
-            selectedId = i + 1;
-            break;
-        }
-    }
-
-    colourBox.setSelectedId (selectedId, juce::dontSendNotification);
     updateColourButton();
 }
 
@@ -307,6 +329,7 @@ void PatchEditor::applyColour (juce::Colour colour)
     colourHex = info.colour;
 
     patch.setChannel (channel, info);
+    updateColourButton();
 
     if (onPatchChanged != nullptr)
         onPatchChanged();
@@ -338,7 +361,6 @@ void PatchEditor::clearFields()
     groupEditor.clear();
     notesEditor.clear();
     colourHex.clear();
-    colourBox.setSelectedId (1, juce::dontSendNotification);
     fixtureBox.setSelectedId (0, juce::dontSendNotification);
     groupBox.setSelectedId (0, juce::dontSendNotification);
     updateColourButton();
@@ -350,9 +372,58 @@ void PatchEditor::updateColourButton()
                           ? juce::Colours::white
                           : ColourUtils::fromHex (colourHex, juce::Colours::white);
 
+    // Keep the palette dropdown in sync: a colour that is not one of the
+    // palette entries (custom pick, or an eight-digit value) shows as None.
+    const auto hexes = PatchData::getColourHexes();
+    int selectedId = 1;
+
+    for (int i = 1; i < hexes.size(); ++i)
+    {
+        if (colourHex.isNotEmpty() && hexes[i] == colourHex)
+        {
+            selectedId = i + 1;
+            break;
+        }
+    }
+
+    colourBox.setSelectedId (selectedId, juce::dontSendNotification);
+
     colourButton.setColour (juce::TextButton::buttonColourId, colour.darker (0.45f));
     colourButton.setColour (juce::TextButton::textColourOffId,
                             ColourUtils::readableTextColour (colour.darker (0.45f)));
     colourButton.setButtonText (colourHex.isEmpty() ? "Colour: default"
                                                     : "Colour: " + colourHex);
+}
+
+void PatchEditor::goToAdjacentChannel (int direction)
+{
+    const auto onlyPatched = hideUnpatched != nullptr && hideUnpatched();
+    const auto target = patch.findAdjacentChannel (channel, direction, onlyPatched);
+
+    if (target < 0)
+        return;
+
+    // Paging applies the current fields like "Apply" so nothing is lost.
+    commit();
+    setChannel (target);
+
+    if (onChannelChanged != nullptr)
+        onChannelChanged (target);
+}
+
+bool PatchEditor::canGoToAdjacentChannel (int direction) const
+{
+    const auto onlyPatched = hideUnpatched != nullptr && hideUnpatched();
+    return patch.findAdjacentChannel (channel, direction, onlyPatched) >= 0;
+}
+
+void PatchEditor::updateNavigationButtons()
+{
+    const auto canGoBack = canGoToAdjacentChannel (-1);
+    const auto canGoForward = canGoToAdjacentChannel (1);
+
+    previousButton.setEnabled (canGoBack);
+    previousButton.setAlpha (canGoBack ? 1.0f : 0.4f);
+    nextButton.setEnabled (canGoForward);
+    nextButton.setAlpha (canGoForward ? 1.0f : 0.4f);
 }

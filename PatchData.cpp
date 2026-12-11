@@ -274,6 +274,24 @@ juce::StringArray PatchData::getFixtureNames() const
     return names;
 }
 
+int PatchData::findAdjacentChannel (int from, int direction, bool onlyPatched) const
+{
+    if (direction == 0)
+        return -1;
+
+    const auto step = direction > 0 ? 1 : -1;
+
+    for (int channel = from + step;
+         channel >= 1 && channel <= numChannels;
+         channel += step)
+    {
+        if (! onlyPatched || getChannel (channel).label.trim().isNotEmpty())
+            return channel;
+    }
+
+    return -1;
+}
+
 juce::ValueTree PatchData::toValueTree() const
 {
     juce::ValueTree tree (patchTreeType);

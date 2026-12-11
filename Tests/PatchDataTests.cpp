@@ -318,6 +318,43 @@ namespace
         expect (names[1] == "PAR 64", "fixture names keep their first spelling");
     }
 
+    void testFindAdjacentChannel()
+    {
+        PatchData patch;
+
+        // Without the "only patched" rule every step visits the next channel.
+        expect (patch.findAdjacentChannel (1, 1, false) == 2,
+                "forward step from channel 1");
+        expect (patch.findAdjacentChannel (5, -1, false) == 4,
+                "backward step from channel 5");
+        expect (patch.findAdjacentChannel (1, -1, false) == -1,
+                "no channel before the first");
+        expect (patch.findAdjacentChannel (PatchData::numChannels, 1, false) == -1,
+                "no channel after the last");
+        expect (patch.findAdjacentChannel (10, 0, false) == -1,
+                "no direction means no move");
+
+        auto first = makeInfo();
+        first.label = "Key light";
+        patch.setChannel (10, first);
+
+        auto second = makeInfo();
+        second.label = "Back light";
+        patch.setChannel (20, second);
+
+        // Skipping unpatched channels lands on the next labelled one.
+        expect (patch.findAdjacentChannel (5, 1, true) == 10,
+                "skips empty channels forward");
+        expect (patch.findAdjacentChannel (10, 1, true) == 20,
+                "finds the next patched channel");
+        expect (patch.findAdjacentChannel (15, -1, true) == 10,
+                "skips empty channels backward");
+        expect (patch.findAdjacentChannel (20, 1, true) == -1,
+                "no patched channel after the last");
+        expect (patch.findAdjacentChannel (10, -1, true) == -1,
+                "no patched channel before the first");
+    }
+
     void testColourPalette()
     {
         const auto names = PatchData::getColourNames();
@@ -364,6 +401,7 @@ int main()
     testJsonFiltering();
     testGroupLimit();
     testFixtureNames();
+    testFindAdjacentChannel();
     testColourPalette();
 
     if (failures != 0)

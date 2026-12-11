@@ -68,6 +68,11 @@ public:
     juce::StringArray getGroupNames() const;
     juce::StringArray getFixtureNames() const;
 
+    // Returns the next channel in the given direction (+1 or -1), or -1 when
+    // there is none. onlyPatched skips channels without a patch label, which is
+    // the same rule the grid uses for "Hide unpatched".
+    int findAdjacentChannel (int from, int direction, bool onlyPatched) const;
+
     juce::ValueTree toValueTree() const;
     void fromValueTree (const juce::ValueTree& tree);
 
