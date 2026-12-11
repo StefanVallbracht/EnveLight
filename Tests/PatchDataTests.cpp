@@ -292,6 +292,32 @@ namespace
                 "groups are capped at maxGroups");
     }
 
+    void testFixtureNames()
+    {
+        PatchData patch;
+
+        auto first = makeInfo();
+        first.fixture = "PAR 64";
+        patch.setChannel (1, first);
+
+        auto second = makeInfo();
+        second.fixture = "par 64";
+        patch.setChannel (2, second);
+
+        auto third = makeInfo();
+        third.fixture = "Moving Head";
+        patch.setChannel (3, third);
+
+        auto fourth = makeInfo();
+        fourth.fixture.clear();
+        patch.setChannel (4, fourth);
+
+        const auto names = patch.getFixtureNames();
+        expect (names.size() == 2, "fixture names are unique");
+        expect (names[0] == "Moving Head", "fixture names are sorted alphabetically");
+        expect (names[1] == "PAR 64", "fixture names keep their first spelling");
+    }
+
     void testColourPalette()
     {
         const auto names = PatchData::getColourNames();
@@ -299,12 +325,20 @@ namespace
 
         expect (names.size() == hexes.size(), "colour names and hexes have equal size");
         expect (hexes[0].isEmpty(), "the first colour is none");
-        expect (hexes.size() == 16, "palette size is None plus 15 colours");
-        expect (hexes[1] == "FF0000", "red is fully saturated");
+        expect (hexes.size() == 15, "palette size is None plus 14 colours");
+        expect (names[1] == "Red" && hexes[1] == "FF0000", "red comes first");
+        expect (names[2] == "Green" && hexes[2] == "00FF00", "green comes second");
+        expect (names[3] == "Blue" && hexes[3] == "0000FF", "blue comes third");
+        expect (names[4] == "White" && hexes[4] == "FFFFFF", "white comes fourth");
+        expect (names[5] == "Grey" && hexes[5] == "808080", "grey comes fifth");
+        expect (names[6] == "Light Grey" && hexes[6] == "C0C0C0",
+                "light grey follows grey");
+        expect (names[7] == "Azure", "remaining colours start alphabetically");
+        expect (names[names.size() - 1] == "Yellow", "remaining colours end with yellow");
+        expect (! hexes.contains ("000000"), "black is not part of the palette");
         expect (hexes.contains ("FFFF00"), "yellow is part of the palette");
         expect (hexes.contains ("FFFFFF"), "white is part of the palette");
         expect (hexes.contains ("808080"), "grey is part of the palette");
-        expect (hexes.contains ("000000"), "black is part of the palette");
 
         expect (PatchData::normaliseColourHex ("#a1b2c3") == "A1B2C3",
                 "six-digit hex is normalised");
@@ -329,6 +363,7 @@ int main()
     testJsonRoundTrip();
     testJsonFiltering();
     testGroupLimit();
+    testFixtureNames();
     testColourPalette();
 
     if (failures != 0)

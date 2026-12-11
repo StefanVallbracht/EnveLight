@@ -32,6 +32,7 @@ private:
     void buttonClicked (juce::Button* button) override;
     void loadFields();
     void refreshGroupBox();
+    void refreshFixtureBox();
     void commit();
     void applyColour (juce::Colour colour);
     void clearFields();
@@ -46,6 +47,7 @@ private:
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
     juce::TextEditor groupEditor;
+    juce::ComboBox fixtureBox;
     juce::ComboBox groupBox;
     juce::TextEditor notesEditor;
     juce::ComboBox colourBox;

@@ -66,6 +66,7 @@ public:
     int getGroupIndex (const juce::String& name) const noexcept;
     void pruneEmptyGroups();
     juce::StringArray getGroupNames() const;
+    juce::StringArray getFixtureNames() const;
 
     juce::ValueTree toValueTree() const;
     void fromValueTree (const juce::ValueTree& tree);

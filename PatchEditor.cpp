@@ -75,6 +75,16 @@ PatchEditor::PatchEditor (PatchData& patchData,
         }
     };
 
+    configureBox (fixtureBox);
+    fixtureBox.setTooltip ("Pick a fixture already used in the patch");
+    fixtureBox.onChange = [this]
+    {
+        if (updatingFields)
+            return;
+
+        fixtureEditor.setText (fixtureBox.getText().trim(), false);
+    };
+
     configureBox (groupBox);
     groupBox.setTooltip ("Pick an existing group");
     groupBox.onChange = [this]
@@ -89,6 +99,7 @@ PatchEditor::PatchEditor (PatchData& patchData,
     addAndMakeVisible (labelEditor);
     addAndMakeVisible (fixtureEditor);
     addAndMakeVisible (groupEditor);
+    addAndMakeVisible (fixtureBox);
     addAndMakeVisible (groupBox);
     addAndMakeVisible (notesEditor);
     addAndMakeVisible (colourBox);
@@ -153,7 +164,12 @@ void PatchEditor::resized()
 
     labelEditor.setBounds (area.removeFromTop (rowHeight));
     area.removeFromTop (rowGap);
-    fixtureEditor.setBounds (area.removeFromTop (rowHeight));
+    auto fixtureRow = area.removeFromTop (rowHeight);
+    fixtureEditor.setBounds (fixtureRow.removeFromLeft (fixtureRow.getWidth()
+                                                        - groupBoxWidth - 8));
+    fixtureRow.removeFromLeft (8);
+    fixtureBox.setBounds (fixtureRow);
+
     area.removeFromTop (rowGap);
 
     auto groupRow = area.removeFromTop (rowHeight);
@@ -234,6 +250,7 @@ void PatchEditor::loadFields()
 
     colourHex = info.colour;
 
+    refreshFixtureBox();
     refreshGroupBox();
 
     const auto hexes = PatchData::getColourHexes();
@@ -265,6 +282,22 @@ void PatchEditor::refreshGroupBox()
 
     if (current.isEmpty())
         groupBox.setText ("", juce::dontSendNotification);
+}
+
+void PatchEditor::refreshFixtureBox()
+{
+    const juce::ScopedValueSetter<bool> guard (updatingFields, true);
+    fixtureBox.clear (juce::dontSendNotification);
+
+    const auto names = patch.getFixtureNames();
+    fixtureBox.addItemList (names, 1);
+
+    const auto current = fixtureEditor.getText().trim();
+    fixtureBox.setSelectedId (names.indexOf (current, true) + 1,
+                              juce::dontSendNotification);
+
+    if (current.isEmpty())
+        fixtureBox.setText ("", juce::dontSendNotification);
 }
 
 void PatchEditor::applyColour (juce::Colour colour)
@@ -306,6 +339,7 @@ void PatchEditor::clearFields()
     notesEditor.clear();
     colourHex.clear();
     colourBox.setSelectedId (1, juce::dontSendNotification);
+    fixtureBox.setSelectedId (0, juce::dontSendNotification);
     groupBox.setSelectedId (0, juce::dontSendNotification);
     updateColourButton();
 }

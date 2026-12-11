@@ -262,6 +262,18 @@ juce::StringArray PatchData::getGroupNames() const
     return names;
 }
 
+juce::StringArray PatchData::getFixtureNames() const
+{
+    juce::StringArray names;
+
+    for (const auto& info : channels)
+        if (info.fixture.isNotEmpty() && ! names.contains (info.fixture, true))
+            names.add (info.fixture);
+
+    names.sort (true);
+    return names;
+}
+
 juce::ValueTree PatchData::toValueTree() const
 {
     juce::ValueTree tree (patchTreeType);
@@ -488,16 +500,16 @@ bool PatchData::fromJson (const juce::String& json)
 
 juce::StringArray PatchData::getColourNames()
 {
-    return { "None", "Red", "Orange", "Yellow", "Green", "Spring", "Cyan",
-             "Azure", "Blue", "Violet", "Magenta", "Pink", "White",
-             "Light grey", "Grey", "Black" };
+    return { "None", "Red", "Green", "Blue", "White", "Grey", "Light Grey",
+             "Azure", "Cyan", "Magenta", "Orange", "Pink", "Spring",
+             "Violet", "Yellow" };
 }
 
 juce::StringArray PatchData::getColourHexes()
 {
-    return { "", "FF0000", "FF8000", "FFFF00", "00FF00", "00FF80", "00FFFF",
-             "0080FF", "0000FF", "8000FF", "FF00FF", "FF0080", "FFFFFF",
-             "C0C0C0", "808080", "000000" };
+    return { "", "FF0000", "00FF00", "0000FF", "FFFFFF", "808080", "C0C0C0",
+             "0080FF", "00FFFF", "FF00FF", "FF8000", "FF0080", "00FF80",
+             "8000FF", "FFFF00" };
 }
 
 juce::String PatchData::normaliseColourHex (const juce::String& hex)

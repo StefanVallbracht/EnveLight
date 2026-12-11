@@ -66,7 +66,7 @@ The editor window is freely resizable (default `960 x 750`, minimum `760 x 560`)
 and scrolls in both directions. The title and footer use the embedded
 `Resources/airman.ttf` font, so it does not need to be installed on the system.
 The dark red theme uses a black connection console, a rounded canvas and the
-full-saturation 15-colour patch palette.
+full-saturation 14-colour patch palette.
 
 The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
@@ -105,7 +105,7 @@ Click a channel label (or the **Patch** button) to edit the metadata for a DMX
 channel:
 
 - channel label (placeholder `e.g. Color, Fog`)
-- fixture name
+- fixture name, either typed or picked from the fixtures already used in the patch
 - fixture group, either typed or picked from the existing groups
 - title colour, shared by the title and the brightness bar (palette quick pick
   plus a full colour dialog)
