@@ -23,7 +23,11 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     setLookAndFeel (&myLookAndFeel);
     setResizable (true, true);
     setResizeLimits (760, 560, 4096, 4096);
-    setSize (960, 820);
+
+    // 750 px keeps the standalone window (plus its ~60 px title/menu chrome)
+    // inside a 816 px work area and still shows two stacked group boxes
+    // (2 * 250 px + gap + canvas margins = 540 px of canvas).
+    setSize (960, 750);
 
     airmanTypeface = juce::Typeface::createSystemTypefaceFor (BinaryData::airman_ttf,
                                                               BinaryData::airman_ttfSize);

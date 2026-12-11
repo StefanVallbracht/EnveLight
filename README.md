@@ -62,7 +62,7 @@ to `Visual Studio 17 2022`.
 
 ## Interface
 
-The editor window is freely resizable (default `960 x 820`, minimum `760 x 560`)
+The editor window is freely resizable (default `960 x 750`, minimum `760 x 560`)
 and scrolls in both directions. The title and footer use the embedded
 `Resources/airman.ttf` font, so it does not need to be installed on the system.
 The dark red theme uses a black connection console, a rounded canvas and the
