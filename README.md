@@ -169,6 +169,23 @@ plus `g<1..32>s` and `g<1..32>m` for group solo/mute. Their host-visible names
 follow the patch labels, so Ableton Live and other DAWs show the channel names
 instead of `Channel 1`, `Channel 2`, ....
 
+Ableton Live flattens VST3 parameter groups, so EnveLight expresses the fixture
+groups as a text prefix instead: `<group>: <channel label>`. Group solo/mute
+follow the same scheme.
+
+| Patch state | Host-visible name |
+| --- | --- |
+| Group `Front`, label `Key light` | `Front: Key light` |
+| Group `Front`, no label (channel 12) | `Front: Channel 12` |
+| No group, label `Fog` | `Fog` |
+| No group, no label (channel 200) | `Channel 200` |
+| Group solo for `Front` | `Front: Solo` |
+| Group mute for `Front` | `Front: Mute` |
+
+The parameter IDs stay `1`..`512` and `g<slot>s`/`g<slot>m`, so existing
+automation and saved projects keep working when labels or groups change; only
+the visible names update.
+
 Two host limits are worth knowing:
 
 - Ableton Live's **Configure** view only lists the first 128 parameters. The

@@ -10,8 +10,16 @@ namespace ParameterNames
 {
     inline juce::String channelName (int channel, const PatchData& patch)
     {
-        const auto label = patch.getChannel (channel).label.trim();
-        return label.isNotEmpty() ? label : "Channel " + juce::String (channel);
+        const auto& info = patch.getChannel (channel);
+        const auto label = info.label.trim();
+        const auto base = label.isNotEmpty() ? label
+                                             : "Channel " + juce::String (channel);
+        const auto group = info.group.trim();
+
+        if (group.isEmpty() || base.startsWith (group + ": "))
+            return base;
+
+        return group + ": " + base;
     }
 
     inline juce::String groupName (int slot, const PatchData& patch)
@@ -32,12 +40,12 @@ namespace ParameterNames
 
     inline juce::String groupSoloName (int slot, const PatchData& patch)
     {
-        return groupName (slot, patch) + " Solo";
+        return groupName (slot, patch) + ": Solo";
     }
 
     inline juce::String groupMuteName (int slot, const PatchData& patch)
     {
-        return groupName (slot, patch) + " Mute";
+        return groupName (slot, patch) + ": Mute";
     }
 }
 
