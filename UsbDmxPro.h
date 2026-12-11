@@ -19,7 +19,7 @@ public:
     using ChannelParams = std::array<std::atomic<float>*, dmxChannels>;
 
     UsbDmxPro (const ChannelParams& params, const DmxMixControls& controls,
-               const std::atomic<bool>& blackoutFlag)
+               std::atomic<bool>& blackoutFlag)
         : channelParams (params), mixControls (controls), blackout (blackoutFlag)
     {
         myDmx.fill (0);
@@ -35,19 +35,132 @@ public:
 
     void connect()
     {
+        autoReconnect = true;
+        failedWrites = 0;
+        refreshDeviceCount();
+
         if (connected.load())
             return;
 
-        const auto status = FT_Open (0, &deviceHandle);
-
-        if (status != FT_OK)
+        if (openAndHandshake())
         {
-            deviceHandle = nullptr;
-            connected.store (false);
+            connected.store (true);
+            connectionLost.store (false);
+            startTimerHz (40);
+        }
+        else
+        {
+            // No device (or the handshake failed): keep polling once a second
+            // so the interface is picked up when it becomes available.
+            startTimer (1000);
+        }
+    }
+
+    void disconnect()
+    {
+        autoReconnect = false;
+        connectionLost.store (false);
+        failedWrites = 0;
+        stopTimer();
+
+        if (deviceHandle != nullptr)
+        {
+            purgeBuffers();
+            closePort();
+        }
+
+        connected.store (false);
+        refreshDeviceCount();
+    }
+
+    bool isConnected() const noexcept { return connected.load(); }
+    bool hasConnectionLost() const noexcept { return connectionLost.load(); }
+    bool isAutoReconnectArmed() const noexcept { return autoReconnect; }
+    int getDeviceCount() const noexcept { return numDevices; }
+
+    juce::String getConnectionInfoString() const
+    {
+        return "Connected. - Firmware: "
+             + juce::String (static_cast<int> (versionMSB)) + "."
+             + juce::String (static_cast<int> (versionLSB))
+             + "\nLatency: " + juce::String (static_cast<int> (latencyTimer)) + " ms"
+             + " - Refresh Rate: " + juce::String (refreshRate) + " Hz";
+    }
+
+private:
+    static constexpr int lostConnectionThreshold = 4;
+
+    void timerCallback() override
+    {
+        if (! connected.load())
+        {
+            tryAutoReconnect();
             return;
         }
 
+        // Poll the APVTS atomics and the patch-derived solo/mute atomics so
+        // automation changes are picked up without a listener.
+        mixDmxChannels (channelParams, mixControls, myDmx);
+
+        if (sendDmx())
+        {
+            failedWrites = 0;
+            return;
+        }
+
+        // A handful of failed frames means the cable is gone; a single glitch
+        // should not drop the connection.
+        if (++failedWrites >= lostConnectionThreshold)
+            handleConnectionLost();
+    }
+
+    void handleConnectionLost()
+    {
+        failedWrites = 0;
+        connected.store (false);
+        connectionLost.store (true);
+        blackout.store (false);
+
+        if (deviceHandle != nullptr)
+        {
+            purgeBuffers();
+            closePort();
+        }
+
+        refreshDeviceCount();
+
+        // Keep polling so a replugged interface reconnects by itself.
+        startTimer (1000);
+    }
+
+    void tryAutoReconnect()
+    {
+        if (! autoReconnect)
+            return;
+
+        refreshDeviceCount();
+
+        if (numDevices != 1 || ! openAndHandshake())
+            return;
+
         connected.store (true);
+        connectionLost.store (false);
+        failedWrites = 0;
+        startTimerHz (40);
+    }
+
+    bool openAndHandshake()
+    {
+        if (connected.load())
+            return true;
+
+        closePort();
+
+        if (FT_Open (0, &deviceHandle) != FT_OK)
+        {
+            deviceHandle = nullptr;
+            return false;
+        }
 
         FT_GetLatencyTimer (deviceHandle, reinterpret_cast<PUCHAR> (&latencyTimer));
         FT_SetTimeouts (deviceHandle, 120, 100);
@@ -67,8 +180,7 @@ public:
         if (response == NO_RESPONSE)
         {
             closePort();
-            connected.store (false);
-            return;
+            return false;
         }
 
         response = receiveData (GET_WIDGET_PARAMS_REPLY,
@@ -85,8 +197,7 @@ public:
         if (response == NO_RESPONSE)
         {
             closePort();
-            connected.store (false);
-            return;
+            return false;
         }
 
         versionMSB = widgetParams.FirmwareMSB;
@@ -95,45 +206,7 @@ public:
         mabTime = static_cast<int> (widgetParams.MaBTime * 10.67);
         refreshRate = widgetParams.RefreshRate;
 
-        startTimerHz (40);
-    }
-
-    void disconnect()
-    {
-        stopTimer();
-
-        if (deviceHandle != nullptr)
-        {
-            purgeBuffers();
-            closePort();
-        }
-
-        connected.store (false);
-        refreshDeviceCount();
-    }
-
-    bool isConnected() const noexcept { return connected.load(); }
-    int getDeviceCount() const noexcept { return numDevices; }
-
-    juce::String getConnectionInfoString() const
-    {
-        return "Connected. - Firmware: "
-             + juce::String (static_cast<int> (versionMSB)) + "."
-             + juce::String (static_cast<int> (versionLSB))
-             + "\nLatency: " + juce::String (static_cast<int> (latencyTimer)) + " ms"
-             + " - Refresh Rate: " + juce::String (refreshRate) + " Hz";
-    }
-
-private:
-    void timerCallback() override
-    {
-        if (! connected.load())
-            return;
-
-        // Poll the APVTS atomics and the patch-derived solo/mute atomics so
-        // automation changes are picked up without a listener.
-        mixDmxChannels (channelParams, mixControls, myDmx);
-        sendDmx();
+        return true;
     }
 
     bool sendDmx()
@@ -257,10 +330,13 @@ private:
 
     const ChannelParams& channelParams;
     DmxMixControls mixControls;
-    const std::atomic<bool>& blackout;
+    std::atomic<bool>& blackout;
 
     FT_HANDLE deviceHandle = nullptr;
     std::atomic<bool> connected { false };
+    std::atomic<bool> connectionLost { false };
+    bool autoReconnect = false;
+    int failedWrites = 0;
     int numDevices = 0;
 
     uint8_t latencyTimer = 0;

@@ -13,7 +13,8 @@
 #include "PluginProcessor.h"
 
 class EnveLightAudioProcessorEditor : public juce::AudioProcessorEditor,
-                                         private juce::ChangeListener
+                                         private juce::ChangeListener,
+                                         private juce::Timer
 {
 public:
     EnveLightAudioProcessorEditor (EnveLightAudioProcessor& p,
@@ -25,6 +26,7 @@ public:
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
+    void timerCallback() override;
 
     void updateConnectionStatus();
     void openPatchEditor (int channel);
@@ -65,6 +67,7 @@ private:
     juce::String consoleText;
     bool connectAttempt = false;
     bool connectionFailed = false;
+    bool lastConnected = false;
     int lastPatchChannel = 1;
 
     std::unique_ptr<juce::FileChooser> fileChooser;

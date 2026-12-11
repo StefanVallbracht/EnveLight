@@ -104,6 +104,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
             connectAttempt = true;
         }
 
+        lastConnected = usb.isConnected();
         repaint();
     };
     blackoutButton.onClick = [this]
@@ -128,13 +129,29 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
 
     canvas.rebuild();
     updateConnectionStatus();
+    lastConnected = processor.getUsbDmxPro().isConnected();
+    startTimerHz (5);
     resized();
 }
 
 EnveLightAudioProcessorEditor::~EnveLightAudioProcessorEditor()
 {
+    stopTimer();
     processor.getPatchBroadcaster().removeChangeListener (this);
     setLookAndFeel (nullptr);
+}
+
+void EnveLightAudioProcessorEditor::timerCallback()
+{
+    auto& usb = processor.getUsbDmxPro();
+    const auto connected = usb.isConnected();
+
+    if (connected == lastConnected)
+        return;
+
+    lastConnected = connected;
+    updateConnectionStatus();
+    repaint();
 }
 
 void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
@@ -261,7 +278,9 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
     if (connectAttempt)
     {
         connectAttempt = false;
-        connectionFailed = ! connected;
+        // Only a real failure if a device was present; otherwise we are
+        // waiting for one and will connect automatically when it appears.
+        connectionFailed = ! connected && usb.getDeviceCount() > 0;
     }
 
     if (connected)
@@ -269,7 +288,7 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
 
     // Blackout only makes sense while connected: drop it and grey the button
     // out whenever the device is gone.
-    if (! connected && processor.blackout.load())
+    if (! connected)
     {
         processor.blackout.store (false);
         blackoutButton.setToggleState (false, juce::dontSendNotification);
@@ -291,14 +310,28 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
         connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
         connectButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
 
-        if (connectionFailed)
+        const auto deviceCount = juce::jmax (0, usb.getDeviceCount());
+
+        if (usb.hasConnectionLost())
+        {
+            if (deviceCount == 0)
+                consoleText = "Connection lost. Waiting for the USB device to reconnect automatically.";
+            else if (deviceCount == 1)
+                consoleText = "Connection lost. Reconnecting...";
+            else
+                consoleText = "Connection lost. Found " + juce::String (deviceCount)
+                            + " devices; disconnect all but one.";
+        }
+        else if (connectionFailed)
             consoleText = "Connection failed. Check the Enttec DMX USB Pro device and its FTDI driver.";
-        else if (usb.getDeviceCount() == 0)
-            consoleText = "No connection. Connect a USB DMX Pro compatible device and retry.";
-        else if (usb.getDeviceCount() == 1)
+        else if (deviceCount == 0)
+            consoleText = usb.isAutoReconnectArmed()
+                ? "No connection. Waiting for a compatible device to connect automatically."
+                : "No connection. Connect a USB DMX Pro compatible device and retry.";
+        else if (deviceCount == 1)
             consoleText = "No connection. Found a compatible device - click Connect.";
         else
-            consoleText = "No connection. Found " + juce::String (usb.getDeviceCount())
+            consoleText = "No connection. Found " + juce::String (deviceCount)
                         + " devices; disconnect all but one.";
     }
 }
