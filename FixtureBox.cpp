@@ -8,8 +8,7 @@ namespace
     int columnsForWidth (int width)
     {
         const auto usable = width - FixtureBox::boxPadding * 2 + FixtureBox::stripGap;
-        return juce::jlimit (1, 6,
-                             usable / (FixtureBox::stripWidth + FixtureBox::stripGap));
+        return juce::jmax (1, usable / (FixtureBox::stripWidth + FixtureBox::stripGap));
     }
 }
 
@@ -47,8 +46,7 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
     }
 
     applyGroupState();
-    setSize (widthForColumns (getPreferredColumns()),
-             heightForChannels (0, getPreferredColumns()));
+    setSize (widthForColumns (1), heightForChannels (0, 1));
 
     startTimerHz (24);
 }
@@ -68,9 +66,9 @@ void FixtureBox::addChannel (int channel)
     strips.push_back (std::move (strip));
 }
 
-int FixtureBox::getPreferredColumns() const noexcept
+int FixtureBox::getPreferredColumns (int maxColumns) const noexcept
 {
-    return juce::jlimit (1, 6, juce::jmax (1, getChannelCount()));
+    return juce::jlimit (1, juce::jmax (1, maxColumns), juce::jmax (1, getChannelCount()));
 }
 
 int FixtureBox::widthForColumns (int columns)

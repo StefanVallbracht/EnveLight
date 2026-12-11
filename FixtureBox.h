@@ -32,7 +32,7 @@ public:
     void addChannel (int channel);
     int getChannelCount() const noexcept { return static_cast<int> (strips.size()); }
 
-    int getPreferredColumns() const noexcept;
+    int getPreferredColumns (int maxColumns) const noexcept;
 
     static int widthForColumns (int columns);
     static int heightForChannels (int count, int columns);

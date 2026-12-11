@@ -75,8 +75,9 @@ The toolbar stacks the double-height **Blackout** next to **Patch** and
 green and reads **Connected** while the device is open. Blackout is only
 available while connected and is released on disconnect.
 
-- Fixture groups flow first on the canvas; ungrouped channels follow in a
-  responsive grid, fixed in channel-number order. Boxes never overlap.
+- Fixture groups flow first on the canvas and use the same responsive column
+  count as the free-channel grid, so wide groups can span a full row. Ungrouped
+  channels follow in channel-number order. Boxes never overlap.
 - The **Group** field of the patch editor creates fixture groups automatically.
   Each group becomes a box with a coloured header (name, `S`/`M` buttons).
 - Drag a group by its header to reorder it: the other groups move back and the

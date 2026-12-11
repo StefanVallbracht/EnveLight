@@ -143,6 +143,12 @@ void FixtureCanvas::layoutContent()
     const auto columns = juce::jmax (1,
         (baseWidth - canvasMargin * 2 + gap) / (stripWidth + gap));
 
+    // Group boxes add their own padding, so they get slightly fewer columns
+    // than the free-channel grid to avoid overflowing the canvas.
+    const auto maxBoxColumns = juce::jmax (1,
+        (baseWidth - canvasMargin * 2 - FixtureBox::boxPadding * 2 + gap)
+            / (stripWidth + gap));
+
     int contentRight = baseWidth;
     int contentBottom = canvasMargin;
 
@@ -153,7 +159,7 @@ void FixtureCanvas::layoutContent()
 
     for (auto& box : boxes)
     {
-        const auto boxColumns = box->getPreferredColumns();
+        const auto boxColumns = box->getPreferredColumns (maxBoxColumns);
         const auto width = FixtureBox::widthForColumns (boxColumns);
         const auto height = FixtureBox::heightForChannels (box->getChannelCount(),
                                                            boxColumns);
