@@ -105,6 +105,9 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
         }
 
         lastConnected = usb.isConnected();
+        lastConnectionLost = usb.hasConnectionLost();
+        lastAutoReconnectArmed = usb.isAutoReconnectArmed();
+        lastDeviceCount = usb.getDeviceCount();
         repaint();
     };
     blackoutButton.onClick = [this]
@@ -129,7 +132,13 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
 
     canvas.rebuild();
     updateConnectionStatus();
-    lastConnected = processor.getUsbDmxPro().isConnected();
+
+    auto& usb = processor.getUsbDmxPro();
+    lastConnected = usb.isConnected();
+    lastConnectionLost = usb.hasConnectionLost();
+    lastAutoReconnectArmed = usb.isAutoReconnectArmed();
+    lastDeviceCount = usb.getDeviceCount();
+
     startTimerHz (5);
     resized();
 }
@@ -145,11 +154,22 @@ void EnveLightAudioProcessorEditor::timerCallback()
 {
     auto& usb = processor.getUsbDmxPro();
     const auto connected = usb.isConnected();
+    const auto connectionLost = usb.hasConnectionLost();
+    const auto autoReconnectArmed = usb.isAutoReconnectArmed();
+    const auto deviceCount = usb.getDeviceCount();
 
-    if (connected == lastConnected)
+    if (connected == lastConnected
+        && connectionLost == lastConnectionLost
+        && autoReconnectArmed == lastAutoReconnectArmed
+        && deviceCount == lastDeviceCount)
+    {
         return;
+    }
 
     lastConnected = connected;
+    lastConnectionLost = connectionLost;
+    lastAutoReconnectArmed = autoReconnectArmed;
+    lastDeviceCount = deviceCount;
     updateConnectionStatus();
     repaint();
 }
@@ -274,16 +294,17 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
 {
     auto& usb = processor.getUsbDmxPro();
     const auto connected = usb.isConnected();
+    const auto deviceCount = juce::jmax (0, usb.getDeviceCount());
 
     if (connectAttempt)
     {
         connectAttempt = false;
         // Only a real failure if a device was present; otherwise we are
         // waiting for one and will connect automatically when it appears.
-        connectionFailed = ! connected && usb.getDeviceCount() > 0;
+        connectionFailed = ! connected && deviceCount > 0;
     }
 
-    if (connected)
+    if (connected || deviceCount == 0)
         connectionFailed = false;
 
     // Blackout only makes sense while connected: drop it and grey the button
@@ -309,8 +330,6 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
         connectButton.setButtonText ("Connect");
         connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
         connectButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
-
-        const auto deviceCount = juce::jmax (0, usb.getDeviceCount());
 
         if (usb.hasConnectionLost())
         {

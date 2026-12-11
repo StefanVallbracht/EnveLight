@@ -25,12 +25,21 @@ public:
         myDmx.fill (0);
         blackoutDmx.fill (0);
         refreshDeviceCount();
+        startTimer (1000);
     }
 
     ~UsbDmxPro() override
     {
+        autoReconnect = false;
         stopTimer();
-        disconnect();
+
+        if (deviceHandle != nullptr)
+        {
+            purgeBuffers();
+            closePort();
+        }
+
+        connected.store (false);
     }
 
     void connect()
@@ -61,7 +70,6 @@ public:
         autoReconnect = false;
         connectionLost.store (false);
         failedWrites = 0;
-        stopTimer();
 
         if (deviceHandle != nullptr)
         {
@@ -71,6 +79,10 @@ public:
 
         connected.store (false);
         refreshDeviceCount();
+
+        // Keep polling the device list so the UI can show when a compatible
+        // interface is plugged in or removed, without auto-reconnecting.
+        startTimer (1000);
     }
 
     bool isConnected() const noexcept { return connected.load(); }
@@ -94,7 +106,18 @@ private:
     {
         if (! connected.load())
         {
-            tryAutoReconnect();
+            refreshDeviceCount();
+
+            // Only reconnect automatically after an unexpected loss or an
+            // explicit connect request; a manual disconnect stays disconnected.
+            if (autoReconnect && numDevices == 1 && openAndHandshake())
+            {
+                connected.store (true);
+                connectionLost.store (false);
+                failedWrites = 0;
+                startTimerHz (40);
+            }
+
             return;
         }
 
@@ -131,22 +154,6 @@ private:
 
         // Keep polling so a replugged interface reconnects by itself.
         startTimer (1000);
-    }
-
-    void tryAutoReconnect()
-    {
-        if (! autoReconnect)
-            return;
-
-        refreshDeviceCount();
-
-        if (numDevices != 1 || ! openAndHandshake())
-            return;
-
-        connected.store (true);
-        connectionLost.store (false);
-        failedWrites = 0;
-        startTimerHz (40);
     }
 
     bool openAndHandshake()

@@ -68,6 +68,9 @@ private:
     bool connectAttempt = false;
     bool connectionFailed = false;
     bool lastConnected = false;
+    bool lastConnectionLost = false;
+    bool lastAutoReconnectArmed = false;
+    int lastDeviceCount = -1;
     int lastPatchChannel = 1;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
