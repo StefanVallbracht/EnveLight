@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <cmath>
+
 #include "ColourUtils.h"
 #include "PatchData.h"
 
@@ -79,13 +81,41 @@ public:
             return;
 
         auto titleFont = fontTitle;
-        const auto width = juce::GlyphArrangement::getStringWidth (titleFont, text);
 
-        if (width > static_cast<float> (area.getWidth()) && width > 1.0f)
+        auto stringWidth = [&titleFont] (const juce::String& value)
         {
-            const auto scale = static_cast<float> (area.getWidth()) / width;
-            titleFont = titleFont.withHeight (titleFont.getHeight() * scale);
+            return juce::GlyphArrangement::getStringWidth (titleFont, value);
+        };
+
+        // A half space between the letters, but not around the word space.
+        auto tracking = stringWidth (" ") * 0.5f;
+        auto totalWidth = 0.0f;
+        int gapCount = 0;
+
+        for (int index = 0; index < text.length(); ++index)
+        {
+            totalWidth += stringWidth (juce::String::charToString (text[index]));
+
+            if (index + 1 < text.length()
+                && text[index] != ' ' && text[index + 1] != ' ')
+            {
+                ++gapCount;
+            }
         }
+
+        totalWidth += tracking * static_cast<float> (gapCount);
+
+        const auto availableWidth = static_cast<float> (area.getWidth());
+
+        if (totalWidth > availableWidth && totalWidth > 1.0f)
+        {
+            const auto scale = availableWidth / totalWidth;
+            titleFont = titleFont.withHeight (titleFont.getHeight() * scale);
+            tracking *= scale;
+        }
+
+        const auto lineScale = titleFont.getHeight()
+                             / juce::jmax (1.0f, fontTitle.getHeight());
 
         const auto baseline = static_cast<float> (area.getCentreY())
                             + (titleFont.getAscent() - titleFont.getDescent()) * 0.5f;
@@ -110,46 +140,337 @@ public:
             return order;
         }();
 
+        struct Glyph
+        {
+            juce::String character;
+            float x = 0.0f;
+            float advance = 0.0f;
+            juce::Colour colour = juce::Colours::white;
+            juce::Path path;
+        };
+
+        juce::Array<Glyph> glyphs;
         int colourIndex = 0;
         auto x = static_cast<float> (area.getX());
 
         for (int index = 0; index < text.length(); ++index)
         {
-            const auto character = juce::String::charToString (text[index]);
-            const auto advance = juce::GlyphArrangement::getStringWidth (titleFont, character);
+            Glyph glyph;
+            glyph.character = juce::String::charToString (text[index]);
+            glyph.x = x;
+            glyph.advance = stringWidth (glyph.character);
 
-            if (character != " ")
+            if (glyph.character != " ")
             {
-                juce::GlyphArrangement glyphs;
-                glyphs.addLineOfText (titleFont, character, x, baseline);
-
-                juce::Path path;
-                glyphs.createPath (path);
-
-                // A 2 point stroke leaves a 1 point outline around the filled
-                // glyph, independent of the font size.
-                g.setColour (juce::Colours::white);
-                g.strokePath (path, juce::PathStrokeType (2.0f,
-                                                          juce::PathStrokeType::curved,
-                                                          juce::PathStrokeType::rounded));
-
-                auto letterColour = juce::Colours::white;
+                juce::GlyphArrangement arrangement;
+                arrangement.addLineOfText (titleFont, glyph.character, x, baseline);
+                arrangement.createPath (glyph.path);
 
                 if (! colourOrder.isEmpty())
                 {
                     // Skip the empty "None" entry at index 0.
                     const auto paletteIndex = colourOrder[colourIndex % colourOrder.size()];
-                    letterColour = ColourUtils::fromHex (hexes[paletteIndex],
+                    glyph.colour = ColourUtils::fromHex (hexes[paletteIndex],
                                                          juce::Colours::white);
                 }
-
-                g.setColour (letterColour);
-                g.fillPath (path);
 
                 ++colourIndex;
             }
 
-            x += advance;
+            glyphs.add (glyph);
+
+            x += glyph.advance;
+
+            if (index + 1 < text.length()
+                && text[index] != ' ' && text[index + 1] != ' ')
+            {
+                x += tracking;
+            }
+        }
+
+        const Glyph* gGlyph = nullptr;
+        const Glyph* nGlyph = nullptr;
+
+        for (const auto& glyph : glyphs)
+        {
+            if (glyph.character == "g" && gGlyph == nullptr)
+                gGlyph = &glyph;
+            else if (glyph.character == "n" && nGlyph == nullptr)
+                nGlyph = &glyph;
+        }
+
+        // The descender of the g grows into a long underline that fades in over
+        // the first two letters and runs to the bottom of the g.
+        if (gGlyph != nullptr && nGlyph != nullptr && ! gGlyph->path.isEmpty())
+        {
+            const auto gBounds = gGlyph->path.getBounds();
+            const auto startX = static_cast<float> (area.getX());
+            const auto startY = baseline + titleFont.getDescent() * 0.5f;
+            const auto endX = gBounds.getCentreX();
+            const auto endY = gBounds.getBottom() - lineScale;
+            const auto fadeEndX = nGlyph->x + nGlyph->advance;
+
+            if (endX > startX && fadeEndX > startX)
+            {
+                juce::Path swash;
+                swash.startNewSubPath (startX, startY);
+
+                const auto dx = endX - startX;
+                swash.cubicTo (startX + dx * 0.35f, startY + 7.0f * lineScale,
+                               startX + dx * 0.72f, endY + 2.0f * lineScale,
+                               endX, endY);
+
+                auto makeGradient = [startX, fadeEndX] (juce::Colour colour)
+                {
+                    juce::ColourGradient gradient (colour.withAlpha (0.0f), startX, 0.0f,
+                                                   colour.withAlpha (1.0f), fadeEndX, 0.0f,
+                                                   false);
+                    gradient.addColour (0.55, colour.withAlpha (0.2f));
+                    return gradient;
+                };
+
+                g.setGradientFill (makeGradient (juce::Colours::white));
+                g.strokePath (swash, juce::PathStrokeType (4.5f * lineScale,
+                                                           juce::PathStrokeType::curved,
+                                                           juce::PathStrokeType::rounded));
+
+                g.setGradientFill (makeGradient (gGlyph->colour));
+                g.strokePath (swash, juce::PathStrokeType (2.5f * lineScale,
+                                                           juce::PathStrokeType::curved,
+                                                           juce::PathStrokeType::rounded));
+            }
+        }
+
+        for (const auto& glyph : glyphs)
+        {
+            if (glyph.character == " ")
+                continue;
+
+            // A 2 point stroke leaves a 1 point outline around the filled
+            // glyph, independent of the font size.
+            g.setColour (juce::Colours::white);
+            g.strokePath (glyph.path, juce::PathStrokeType (2.0f,
+                                                             juce::PathStrokeType::curved,
+                                                             juce::PathStrokeType::rounded));
+
+            g.setColour (glyph.colour);
+            g.fillPath (glyph.path);
+        }
+
+        int tIndex = -1;
+
+        for (int index = 0; index < glyphs.size(); ++index)
+        {
+            if (glyphs[index].character == "t")
+            {
+                tIndex = index;
+                break;
+            }
+        }
+
+        // Extend the right half of the crossbar into a short flourish that
+        // fades out before the following glyph.
+        if (tIndex >= 0 && ! glyphs.getReference (tIndex).path.isEmpty())
+        {
+            const auto& tGlyph = glyphs.getReference (tIndex);
+            const auto tBounds = tGlyph.path.getBounds();
+
+            juce::Array<juce::Line<float>> segments;
+            auto glyphTop = 1.0e9f;
+
+            juce::PathFlatteningIterator iterator (tGlyph.path);
+
+            while (iterator.next())
+            {
+                segments.add ({ iterator.x1, iterator.y1, iterator.x2, iterator.y2 });
+                glyphTop = juce::jmin (glyphTop, juce::jmin (iterator.y1, iterator.y2));
+            }
+
+            // Horizontal extent of the glyph at a given height.
+            auto extentAtY = [&segments] (float y, float& minX, float& maxX)
+            {
+                minX = 1.0e9f;
+                maxX = -1.0e9f;
+                bool found = false;
+
+                for (const auto& segment : segments)
+                {
+                    const auto y1 = segment.getStartY();
+                    const auto y2 = segment.getEndY();
+                    const auto lo = juce::jmin (y1, y2);
+                    const auto hi = juce::jmax (y1, y2);
+
+                    if (y < lo || y > hi)
+                        continue;
+
+                    const auto x1 = segment.getStartX();
+                    const auto x2 = segment.getEndX();
+
+                    if (hi - lo < 1.0e-4f)
+                    {
+                        minX = juce::jmin (minX, juce::jmin (x1, x2));
+                        maxX = juce::jmax (maxX, juce::jmax (x1, x2));
+                    }
+                    else
+                    {
+                        const auto amount = (y - y1) / (y2 - y1);
+                        const auto x = x1 + (x2 - x1) * amount;
+                        minX = juce::jmin (minX, x);
+                        maxX = juce::jmax (maxX, x);
+                    }
+
+                    found = true;
+                }
+
+                return found;
+            };
+
+            // The crossbar is the widest horizontal stroke in the upper part of
+            // the glyph (below it only the narrow stem and the bottom terminal).
+            const auto upperLimitY = baseline - 0.30f * titleFont.getHeight();
+            auto crossbarCentreY = upperLimitY;
+            auto widest = -1.0f;
+
+            for (auto y = glyphTop; y <= upperLimitY; y += 0.5f)
+            {
+                float minX = 0.0f, maxX = 0.0f;
+
+                if (extentAtY (y, minX, maxX) && maxX - minX > widest)
+                {
+                    widest = maxX - minX;
+                    crossbarCentreY = y;
+                }
+            }
+
+            float tipX = 0.0f, crossbarLeft = 0.0f;
+
+            if (! extentAtY (crossbarCentreY, crossbarLeft, tipX) || widest <= 0.0f)
+                return;
+
+            // Walk up and down while the right edge stays at the tip; that span
+            // is the actual height of the crossbar.
+            auto crossbarTop = crossbarCentreY;
+            auto crossbarBottom = crossbarCentreY;
+
+            for (auto y = crossbarCentreY; y > glyphTop; y -= 0.5f)
+            {
+                float minX = 0.0f, maxX = 0.0f;
+
+                if (! extentAtY (y - 0.5f, minX, maxX) || maxX < tipX - 0.5f * lineScale)
+                    break;
+
+                crossbarTop = y - 0.5f;
+            }
+
+            for (auto y = crossbarCentreY; y < upperLimitY; y += 0.5f)
+            {
+                float minX = 0.0f, maxX = 0.0f;
+
+                if (! extentAtY (y + 0.5f, minX, maxX) || maxX < tipX - 0.5f * lineScale)
+                    break;
+
+                crossbarBottom = y + 0.5f;
+            }
+
+            auto crossbarHeight = crossbarBottom - crossbarTop;
+
+            if (crossbarHeight < 1.5f * lineScale)
+                crossbarHeight = 0.09f * titleFont.getHeight();
+
+            // Centre the extension on the crossbar span, not on the row where
+            // the widest extent was found (that row sits at the top edge).
+            crossbarCentreY = crossbarTop + crossbarHeight * 0.5f;
+
+            const auto probeY = crossbarCentreY
+                              + (baseline - crossbarCentreY) * 0.5f;
+
+            auto stemLeft = 1.0e9f;
+            auto stemRight = -1.0e9f;
+
+            for (const auto& segment : segments)
+            {
+                const auto y1 = segment.getStartY();
+                const auto y2 = segment.getEndY();
+
+                if ((y1 <= probeY && y2 >= probeY)
+                    || (y2 <= probeY && y1 >= probeY))
+                {
+                    const auto deltaY = y2 - y1;
+
+                    if (std::abs (deltaY) > 1.0e-4f)
+                    {
+                        const auto amount = (probeY - y1) / deltaY;
+
+                        if (amount >= 0.0f && amount <= 1.0f)
+                        {
+                            const auto intersectionX = segment.getStartX()
+                                                     + (segment.getEndX() - segment.getStartX()) * amount;
+                            stemLeft = juce::jmin (stemLeft, intersectionX);
+                            stemRight = juce::jmax (stemRight, intersectionX);
+                        }
+                    }
+                }
+            }
+
+            auto stemCentreX = (stemRight > stemLeft)
+                                 ? (stemLeft + stemRight) * 0.5f
+                                 : tBounds.getX() + tBounds.getWidth() * 0.4f;
+
+            auto rightPartLength = tipX - stemCentreX;
+
+            if (rightPartLength <= 0.0f)
+                rightPartLength = tBounds.getWidth() * 0.5f;
+
+            auto nextGlyphX = 1.0e9f;
+
+            for (int index = tIndex + 1; index < glyphs.size(); ++index)
+            {
+                if (glyphs[index].character != " ")
+                {
+                    nextGlyphX = glyphs[index].x;
+                    break;
+                }
+            }
+
+            auto endX = tipX + rightPartLength;
+            // Start inside the crossbar tip so the coloured core covers the
+            // glyph outline and the two strokes blend seamlessly.
+            const auto startX = tipX - 1.5f * lineScale;
+
+            if (nextGlyphX < 1.0e8f)
+                endX = juce::jmin (endX, nextGlyphX - 2.0f * lineScale);
+
+            if (endX > startX + lineScale && crossbarHeight > 0.0f)
+            {
+                const auto coreTop = crossbarCentreY - crossbarHeight * 0.5f;
+                const auto coreBottom = crossbarCentreY + crossbarHeight * 0.5f;
+                const auto outline = lineScale;
+                const auto outerTop = coreTop - outline;
+
+                // Open C-shaped outline: top and bottom bands only, so no
+                // white line is drawn across the transition to the letter.
+                juce::Path outlinePath;
+                outlinePath.addRectangle (juce::Rectangle<float> (
+                    startX, outerTop, endX - startX, outline));
+                outlinePath.addRectangle (juce::Rectangle<float> (
+                    startX, coreBottom, endX - startX, outline));
+
+                auto makeExtensionGradient = [startX, endX] (juce::Colour colour)
+                {
+                    juce::ColourGradient gradient (colour.withAlpha (1.0f), startX, 0.0f,
+                                                   colour.withAlpha (0.0f), endX, 0.0f,
+                                                   false);
+                    gradient.addColour (0.5, colour.withAlpha (1.0f));
+                    return gradient;
+                };
+
+                g.setGradientFill (makeExtensionGradient (juce::Colours::white));
+                g.fillPath (outlinePath);
+
+                g.setGradientFill (makeExtensionGradient (tGlyph.colour));
+                g.fillRect (juce::Rectangle<float> (startX, coreTop,
+                                                    endX - startX, crossbarHeight));
+            }
         }
     }
 
