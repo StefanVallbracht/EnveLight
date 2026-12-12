@@ -73,6 +73,10 @@ public:
     // the same rule the grid uses for "Hide unpatched".
     int findAdjacentChannel (int from, int direction, bool onlyPatched) const;
 
+    // Parses "12", "12-19" or "12,14,20-22" into a sorted, duplicate-free
+    // channel list. Returns an empty vector when the text is empty or invalid.
+    static std::vector<int> parseChannelList (const juce::String& text);
+
     juce::ValueTree toValueTree() const;
     void fromValueTree (const juce::ValueTree& tree);
 

@@ -31,6 +31,66 @@ namespace
         box.setColour (juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha (0.2f));
         box.setColour (juce::ComboBox::arrowColourId, juce::Colours::white.withAlpha (0.7f));
     }
+
+    juce::String describeChannelList (const std::vector<int>& channels)
+    {
+        if (channels.empty())
+            return "Invalid channel range";
+
+        if (channels.size() == 1)
+            return "Channel " + juce::String (channels.front());
+
+        bool contiguous = true;
+
+        for (size_t index = 1; index < channels.size(); ++index)
+            if (channels[index] != channels[index - 1] + 1)
+            {
+                contiguous = false;
+                break;
+            }
+
+        juce::String range;
+
+        if (contiguous)
+        {
+            range = juce::String (channels.front()) + "-"
+                  + juce::String (channels.back());
+        }
+        else
+        {
+            juce::StringArray parts;
+
+            for (size_t index = 0; index < channels.size() && index < 3; ++index)
+                parts.add (juce::String (channels[index]));
+
+            if (channels.size() > 3)
+                parts.add ("...");
+
+            range = parts.joinIntoString (", ");
+        }
+
+        return "Channels " + range + " (" + juce::String (static_cast<int> (channels.size()))
+             + ")";
+    }
+
+    // "Front 1" becomes "Front" so applying a numbered range again does not
+    // produce "Front 1 1", but names such as "PAR64" stay untouched.
+    juce::String stripTrailingNumber (const juce::String& text)
+    {
+        const auto trimmed = text.trim();
+        auto end = trimmed.length();
+
+        while (end > 0 && juce::CharacterFunctions::isDigit (trimmed[end - 1]))
+            --end;
+
+        if (end == trimmed.length() || end == 0)
+            return trimmed;
+
+        if (! juce::CharacterFunctions::isWhitespace (trimmed[end - 1]))
+            return trimmed;
+
+        return trimmed.substring (0, end - 1).trimEnd();
+    }
 }
 
 PatchEditor::PatchEditor (PatchData& patchData,
@@ -44,6 +104,9 @@ PatchEditor::PatchEditor (PatchData& patchData,
       hideUnpatched (std::move (hideUnpatchedProvider)),
       onChannelChanged (std::move (channelChanged))
 {
+    configureEditor (channelsEditor, false, "e.g. 12-19");
+    channelsEditor.setTooltip ("One channel, a range (12-19) or a list (12, 14, 20-22)");
+    channelsEditor.onTextChange = [this] { updateRangeFeedback(); };
     configureEditor (labelEditor, false, "e.g. Color, Fog");
     configureEditor (fixtureEditor, false, "e.g. PAR 64");
     configureEditor (groupEditor, false, "Group Name");
@@ -69,9 +132,12 @@ PatchEditor::PatchEditor (PatchData& patchData,
 
         if (colourHex.isEmpty())
         {
-            auto info = patch.getChannel (channel);
-            info.colour.clear();
-            patch.setChannel (channel, info);
+            for (auto target : getTargetChannels())
+            {
+                auto info = patch.getChannel (target);
+                info.colour.clear();
+                patch.setChannel (target, info);
+            }
 
             if (onPatchChanged != nullptr)
                 onPatchChanged();
@@ -103,6 +169,15 @@ PatchEditor::PatchEditor (PatchData& patchData,
         groupEditor.setText (name, false);
     };
 
+    numberLabelsButton.setTooltip ("Append 1, 2, 3... to the label when patching several channels");
+    numberLabelsButton.setToggleState (true, juce::dontSendNotification);
+    numberLabelsButton.setColour (juce::ToggleButton::textColourId, juce::Colour (0xffD8BEBE));
+    numberLabelsButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffE0AE32));
+    numberLabelsButton.setColour (juce::ToggleButton::tickDisabledColourId,
+                                  juce::Colours::white.withAlpha (0.2f));
+
+    addAndMakeVisible (channelsEditor);
+    addAndMakeVisible (numberLabelsButton);
     addAndMakeVisible (labelEditor);
     addAndMakeVisible (fixtureEditor);
     addAndMakeVisible (groupEditor);
@@ -176,7 +251,7 @@ void PatchEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions { 18.0f, juce::Font::bold });
-    g.drawFittedText ("Patch - Channel " + juce::String (channel),
+    g.drawFittedText ("Patch - " + describeChannelList (getTargetChannels()),
                       14, 8, getWidth() - 28 - navGroupWidth - 10, 26,
                       juce::Justification::centredLeft, 1);
 }
@@ -190,6 +265,15 @@ void PatchEditor::resized()
 
     auto area = getLocalBounds().reduced (14);
     area.removeFromTop (32);
+
+    auto rangeRow = area.removeFromTop (rowHeight);
+    const auto numberLabelsWidth = 168;
+    channelsEditor.setBounds (rangeRow.removeFromLeft (rangeRow.getWidth()
+                                                       - numberLabelsWidth - 8));
+    rangeRow.removeFromLeft (8);
+    numberLabelsButton.setBounds (rangeRow);
+
+    area.removeFromTop (rowGap);
 
     labelEditor.setBounds (area.removeFromTop (rowHeight));
     area.removeFromTop (rowGap);
@@ -275,20 +359,47 @@ void PatchEditor::buttonClicked (juce::Button* button)
 
 void PatchEditor::loadFields()
 {
-    const juce::ScopedValueSetter<bool> guard (updatingFields, true);
-    const auto info = patch.getChannel (channel);
+    {
+        const juce::ScopedValueSetter<bool> guard (updatingFields, true);
+        const auto info = patch.getChannel (channel);
 
-    labelEditor.setText (info.label, false);
-    fixtureEditor.setText (info.fixture, false);
-    groupEditor.setText (info.group, false);
-    notesEditor.setText (info.notes, false);
+        channelsEditor.setText (juce::String (channel), false);
+        labelEditor.setText (info.label, false);
+        fixtureEditor.setText (info.fixture, false);
+        groupEditor.setText (info.group, false);
+        notesEditor.setText (info.notes, false);
 
-    colourHex = info.colour;
+        colourHex = info.colour;
 
-    refreshFixtureBox();
-    refreshGroupBox();
+        refreshFixtureBox();
+        refreshGroupBox();
 
-    updateColourButton();
+        updateColourButton();
+    }
+
+    updateRangeFeedback();
+}
+
+std::vector<int> PatchEditor::getTargetChannels() const
+{
+    return PatchData::parseChannelList (channelsEditor.getText());
+}
+
+void PatchEditor::updateRangeFeedback()
+{
+    if (updatingFields)
+        return;
+
+    const auto valid = ! getTargetChannels().empty();
+
+    channelsEditor.setColour (juce::TextEditor::outlineColourId,
+                              valid ? juce::Colours::white.withAlpha (0.18f)
+                                    : juce::Colour (0xff960019));
+    channelsEditor.repaint();
+
+    applyButton.setEnabled (valid);
+    applyButton.setAlpha (valid ? 1.0f : 0.4f);
+    repaint();
 }
 
 void PatchEditor::refreshGroupBox()
@@ -324,11 +435,20 @@ void PatchEditor::refreshFixtureBox()
 
 void PatchEditor::applyColour (juce::Colour colour)
 {
-    auto info = patch.getChannel (channel);
-    info.colour = ColourUtils::toHex (colour);
-    colourHex = info.colour;
+    const auto targets = getTargetChannels();
 
-    patch.setChannel (channel, info);
+    if (targets.empty())
+        return;
+
+    colourHex = ColourUtils::toHex (colour);
+
+    for (auto target : targets)
+    {
+        auto info = patch.getChannel (target);
+        info.colour = colourHex;
+        patch.setChannel (target, info);
+    }
+
     updateColourButton();
 
     if (onPatchChanged != nullptr)
@@ -337,15 +457,35 @@ void PatchEditor::applyColour (juce::Colour colour)
 
 void PatchEditor::commit()
 {
-    auto info = patch.getChannel (channel);
+    const auto targets = getTargetChannels();
 
-    info.label = labelEditor.getText().trim();
-    info.fixture = fixtureEditor.getText().trim();
-    info.group = groupEditor.getText().trim();
-    info.notes = notesEditor.getText().trim();
-    info.colour = colourHex;
+    if (targets.empty())
+        return;
 
-    patch.setChannel (channel, info);
+    const auto baseLabel = labelEditor.getText().trim();
+    const auto fixture = fixtureEditor.getText().trim();
+    const auto group = groupEditor.getText().trim();
+    const auto notes = notesEditor.getText().trim();
+    const auto numbered = numberLabelsButton.getToggleState()
+                       && targets.size() > 1
+                       && baseLabel.isNotEmpty();
+    const auto labelStem = numbered ? stripTrailingNumber (baseLabel) : baseLabel;
+
+    for (size_t index = 0; index < targets.size(); ++index)
+    {
+        auto info = patch.getChannel (targets[index]);
+
+        info.label = numbered
+                       ? labelStem + " " + juce::String (static_cast<int> (index) + 1)
+                       : baseLabel;
+        info.fixture = fixture;
+        info.group = group;
+        info.notes = notes;
+        info.colour = colourHex;
+
+        patch.setChannel (targets[index], info);
+    }
+
     patch.pruneEmptyGroups();
 
     if (onPatchChanged != nullptr)

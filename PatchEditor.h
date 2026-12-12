@@ -4,10 +4,12 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "PatchData.h"
 
-// Small overlay for editing the patch metadata of one channel.
+// Small overlay for editing the patch metadata of one channel or a range of
+// channels (the Channels field accepts "12", "12-19" or "12,14,20-22").
 class PatchEditor : public juce::Component,
                     private juce::Button::Listener
 {
@@ -47,6 +49,8 @@ private:
     void goToAdjacentChannel (int direction);
     bool canGoToAdjacentChannel (int direction) const;
     void updateNavigationButtons();
+    std::vector<int> getTargetChannels() const;
+    void updateRangeFeedback();
 
     PatchData& patch;
     int channel = 1;
@@ -56,6 +60,8 @@ private:
     HideUnpatchedProvider hideUnpatched;
     std::function<void (int)> onChannelChanged;
 
+    juce::TextEditor channelsEditor;
+    juce::ToggleButton numberLabelsButton { "Number labels" };
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
     juce::TextEditor groupEditor;

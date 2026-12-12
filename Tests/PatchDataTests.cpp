@@ -355,6 +355,33 @@ namespace
                 "no patched channel before the first");
     }
 
+    void testChannelListParsing()
+    {
+        const auto parse = [] (const juce::String& text)
+        {
+            return PatchData::parseChannelList (text);
+        };
+
+        expect (parse ("12") == std::vector<int> { 12 }, "single channel");
+        expect (parse ("12-15") == std::vector<int> { 12, 13, 14, 15 },
+                "ranges include both ends");
+        expect (parse (" 12, 14 , 20-22 ") == std::vector<int> { 12, 14, 20, 21, 22 },
+                "mixed lists and ranges are accepted");
+        expect (parse ("12 - 14") == std::vector<int> { 12, 13, 14 },
+                "spaces around the dash are accepted");
+        expect (parse ("12,12,11") == std::vector<int> { 11, 12 },
+                "duplicates are removed and the list is sorted");
+        expect (parse ("12,,14") == std::vector<int> { 12, 14 },
+                "empty entries are ignored");
+        expect (parse ("0").empty(), "channel 0 is rejected");
+        expect (parse ("513").empty(), "channel 513 is rejected");
+        expect (parse ("15-12").empty(), "reversed ranges are rejected");
+        expect (parse ("12-x").empty(), "non-numeric ranges are rejected");
+        expect (parse ("").empty(), "empty text is rejected");
+        expect (parse ("1-512").size() == PatchData::numChannels,
+                "the full range is accepted");
+    }
+
     void testColourPalette()
     {
         const auto names = PatchData::getColourNames();
@@ -402,6 +429,7 @@ int main()
     testGroupLimit();
     testFixtureNames();
     testFindAdjacentChannel();
+    testChannelListParsing();
     testColourPalette();
 
     if (failures != 0)

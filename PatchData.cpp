@@ -292,6 +292,82 @@ int PatchData::findAdjacentChannel (int from, int direction, bool onlyPatched) c
     return -1;
 }
 
+std::vector<int> PatchData::parseChannelList (const juce::String& text)
+{
+    // Drop whitespace around dashes so "12 - 19" reads like "12-19".
+    juce::String compact;
+
+    for (int index = 0; index < text.length(); ++index)
+    {
+        const auto character = text[index];
+
+        if (character == ' ' || character == '\t')
+        {
+            const auto previous = index > 0 ? text[index - 1] : juce::juce_wchar (0);
+            const auto next = index + 1 < text.length() ? text[index + 1]
+                                                        : juce::juce_wchar (0);
+
+            if (previous == '-' || next == '-')
+                continue;
+        }
+
+        compact += character;
+    }
+
+    const auto parseNumber = [] (const juce::String& token, int& value)
+    {
+        const auto trimmed = token.trim();
+
+        if (trimmed.isEmpty() || trimmed.length() > 3
+            || ! trimmed.containsOnly ("0123456789"))
+            return false;
+
+        value = trimmed.getIntValue();
+        return value >= 1 && value <= numChannels;
+    };
+
+    std::vector<int> channels;
+
+    for (const auto& rawToken : juce::StringArray::fromTokens (compact, ",;", ""))
+    {
+        const auto token = rawToken.trim();
+
+        if (token.isEmpty())
+            continue;
+
+        if (token.containsChar ('-'))
+        {
+            const auto parts = juce::StringArray::fromTokens (token, "-", "");
+
+            if (parts.size() != 2)
+                return {};
+
+            auto first = 0;
+            auto last = 0;
+
+            if (! parseNumber (parts[0], first) || ! parseNumber (parts[1], last)
+                || last < first)
+                return {};
+
+            for (int current = first; current <= last; ++current)
+                channels.push_back (current);
+        }
+        else
+        {
+            auto single = 0;
+
+            if (! parseNumber (token, single))
+                return {};
+
+            channels.push_back (single);
+        }
+    }
+
+    std::sort (channels.begin(), channels.end());
+    channels.erase (std::unique (channels.begin(), channels.end()), channels.end());
+    return channels;
+}
+
 juce::ValueTree PatchData::toValueTree() const
 {
     juce::ValueTree tree (patchTreeType);
