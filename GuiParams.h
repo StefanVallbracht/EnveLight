@@ -211,37 +211,24 @@ public:
         }
 
         const Glyph* gGlyph = nullptr;
-        const Glyph* eGlyph = nullptr;
+        const Glyph* nGlyph = nullptr;
 
         for (const auto& glyph : glyphs)
         {
             if (glyph.character == "g" && gGlyph == nullptr)
                 gGlyph = &glyph;
-        }
-
-        // The underline grows towards the first e, so find it to the left of
-        // the g.
-        if (gGlyph != nullptr)
-        {
-            for (const auto& glyph : glyphs)
-            {
-                if (glyph.character == "e" && glyph.x < gGlyph->x)
-                {
-                    eGlyph = &glyph;
-                    break;
-                }
-            }
+            else if (glyph.character == "n" && nGlyph == nullptr)
+                nGlyph = &glyph;
         }
 
         // The descender of the g is continued as a straight line that runs left
-        // to the first e - as if the letter were that long. It is drawn before
-        // the letters so the g (outline and fill) covers the join, which keeps
-        // the transition free of any seam, gap or contour kink.
-        if (gGlyph != nullptr && eGlyph != nullptr
-            && ! gGlyph->path.isEmpty() && ! eGlyph->path.isEmpty())
+        // to the front of the whole wordmark, fading in until the middle of the
+        // n. It is drawn before the letters so the g (outline and fill) covers
+        // the join, which keeps the transition free of any seam, gap or contour
+        // kink.
+        if (gGlyph != nullptr && ! gGlyph->path.isEmpty())
         {
             const auto gBounds = gGlyph->path.getBounds();
-            const auto eBounds = eGlyph->path.getBounds();
             const auto bottomY = gBounds.getBottom();
 
             juce::Array<juce::Line<float>> segments;
@@ -330,22 +317,37 @@ public:
             if (strokeThickness < lineScale)
                 strokeThickness = 0.09f * titleFont.getHeight();
 
-            const auto startX = eBounds.getX();
+            const auto startX = contentX;
+            auto fadeEndX = startX + 6.0f * lineScale;
+
+            if (nGlyph != nullptr && ! nGlyph->path.isEmpty())
+                fadeEndX = nGlyph->path.getBounds().getCentreX();
+            else if (nGlyph != nullptr)
+                fadeEndX = nGlyph->x + nGlyph->advance * 0.5f;
+
+            fadeEndX = juce::jmax (fadeEndX, startX + 2.0f * lineScale);
+
             const auto length = joinX - startX;
 
-            if (length > 4.0f * lineScale)
+            if (length > 4.0f * lineScale && fadeEndX > startX)
             {
-                // Only a short fade at the very tip: the line has to reach the
-                // first e, not dissolve before it.
-                const auto fadeLength = juce::jmin (length * 0.35f,
-                                                    6.0f * lineScale);
-                const auto fadeEndX = startX + fadeLength;
-
                 auto makeUnderlineGradient = [startX, fadeEndX] (juce::Colour colour)
                 {
                     return juce::ColourGradient (colour.withAlpha (0.0f), startX, 0.0f,
                                                  colour.withAlpha (1.0f), fadeEndX, 0.0f,
                                                  false);
+                };
+
+                // The outline stays fully transparent well past the set-in
+                // point, so the start of the line is colour only - no visible
+                // white contour where it begins.
+                auto makeOutlineGradient = [startX, fadeEndX] (juce::Colour colour)
+                {
+                    juce::ColourGradient gradient (colour.withAlpha (0.0f), startX, 0.0f,
+                                                   colour.withAlpha (1.0f), fadeEndX, 0.0f,
+                                                   false);
+                    gradient.addColour (0.55, colour.withAlpha (0.0f));
+                    return gradient;
                 };
 
                 const auto coreTop = bottomEdge - strokeThickness;
@@ -366,7 +368,7 @@ public:
                     outlinePath.addRectangle (juce::Rectangle<float> (
                         startX, coreBottom, endX - startX, outline));
 
-                    g.setGradientFill (makeUnderlineGradient (juce::Colours::white));
+                    g.setGradientFill (makeOutlineGradient (juce::Colours::white));
                     g.fillPath (outlinePath);
                 }
 
