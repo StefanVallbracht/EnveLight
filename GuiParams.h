@@ -3,6 +3,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cmath>
+#include <algorithm>
+#include <vector>
 
 #include "ColourUtils.h"
 #include "PatchData.h"
@@ -112,7 +114,27 @@ public:
             const auto scale = availableWidth / totalWidth;
             titleFont = titleFont.withHeight (titleFont.getHeight() * scale);
             tracking *= scale;
+
+            // Re-measure with the reduced font so the centring below uses the
+            // real width instead of the scaled estimate.
+            totalWidth = 0.0f;
+
+            for (int index = 0; index < text.length(); ++index)
+            {
+                totalWidth += stringWidth (juce::String::charToString (text[index]));
+
+                if (index + 1 < text.length()
+                    && text[index] != ' ' && text[index + 1] != ' ')
+                {
+                    totalWidth += tracking;
+                }
+            }
         }
+
+        // Keep the wordmark centred in the title area, also when the window is
+        // wider than the text itself.
+        const auto contentX = static_cast<float> (area.getX())
+                            + juce::jmax (0.0f, availableWidth - totalWidth) * 0.5f;
 
         const auto lineScale = titleFont.getHeight()
                              / juce::jmax (1.0f, fontTitle.getHeight());
@@ -151,7 +173,7 @@ public:
 
         juce::Array<Glyph> glyphs;
         int colourIndex = 0;
-        auto x = static_cast<float> (area.getX());
+        auto x = contentX;
 
         for (int index = 0; index < text.length(); ++index)
         {
@@ -189,55 +211,25 @@ public:
         }
 
         const Glyph* gGlyph = nullptr;
-        const Glyph* nGlyph = nullptr;
+        const Glyph* eGlyph = nullptr;
 
         for (const auto& glyph : glyphs)
         {
             if (glyph.character == "g" && gGlyph == nullptr)
                 gGlyph = &glyph;
-            else if (glyph.character == "n" && nGlyph == nullptr)
-                nGlyph = &glyph;
         }
 
-        // The descender of the g grows into a long underline that fades in over
-        // the first two letters and runs to the bottom of the g.
-        if (gGlyph != nullptr && nGlyph != nullptr && ! gGlyph->path.isEmpty())
+        // The underline grows towards the first e, so find it to the left of
+        // the g.
+        if (gGlyph != nullptr)
         {
-            const auto gBounds = gGlyph->path.getBounds();
-            const auto startX = static_cast<float> (area.getX());
-            const auto startY = baseline + titleFont.getDescent() * 0.5f;
-            const auto endX = gBounds.getCentreX();
-            const auto endY = gBounds.getBottom() - lineScale;
-            const auto fadeEndX = nGlyph->x + nGlyph->advance;
-
-            if (endX > startX && fadeEndX > startX)
+            for (const auto& glyph : glyphs)
             {
-                juce::Path swash;
-                swash.startNewSubPath (startX, startY);
-
-                const auto dx = endX - startX;
-                swash.cubicTo (startX + dx * 0.35f, startY + 7.0f * lineScale,
-                               startX + dx * 0.72f, endY + 2.0f * lineScale,
-                               endX, endY);
-
-                auto makeGradient = [startX, fadeEndX] (juce::Colour colour)
+                if (glyph.character == "e" && glyph.x < gGlyph->x)
                 {
-                    juce::ColourGradient gradient (colour.withAlpha (0.0f), startX, 0.0f,
-                                                   colour.withAlpha (1.0f), fadeEndX, 0.0f,
-                                                   false);
-                    gradient.addColour (0.55, colour.withAlpha (0.2f));
-                    return gradient;
-                };
-
-                g.setGradientFill (makeGradient (juce::Colours::white));
-                g.strokePath (swash, juce::PathStrokeType (4.5f * lineScale,
-                                                           juce::PathStrokeType::curved,
-                                                           juce::PathStrokeType::rounded));
-
-                g.setGradientFill (makeGradient (gGlyph->colour));
-                g.strokePath (swash, juce::PathStrokeType (2.5f * lineScale,
-                                                           juce::PathStrokeType::curved,
-                                                           juce::PathStrokeType::rounded));
+                    eGlyph = &glyph;
+                    break;
+                }
             }
         }
 
@@ -255,6 +247,144 @@ public:
 
             g.setColour (glyph.colour);
             g.fillPath (glyph.path);
+        }
+
+        // The descender of the g is continued as a straight line that runs left
+        // to the first e - as if the letter were that long. No curved swash and
+        // no contour across the transition.
+        if (gGlyph != nullptr && eGlyph != nullptr
+            && ! gGlyph->path.isEmpty() && ! eGlyph->path.isEmpty())
+        {
+            const auto gBounds = gGlyph->path.getBounds();
+            const auto eBounds = eGlyph->path.getBounds();
+            const auto bottomY = gBounds.getBottom();
+
+            juce::Array<juce::Line<float>> segments;
+
+            juce::PathFlatteningIterator iterator (gGlyph->path);
+
+            while (iterator.next())
+                segments.add ({ iterator.x1, iterator.y1, iterator.x2, iterator.y2 });
+
+            // Centre of the flat bottom of the descender: the straight line
+            // plugs in there, so its colour covers the glyph outline.
+            auto bottomLeft = 1.0e9f;
+            auto bottomRight = -1.0e9f;
+
+            for (const auto& segment : segments)
+            {
+                for (const auto y : { segment.getStartY(), segment.getEndY() })
+                {
+                    if (y >= bottomY - 0.75f * lineScale)
+                    {
+                        bottomLeft = juce::jmin (bottomLeft,
+                                                 juce::jmin (segment.getStartX(),
+                                                             segment.getEndX()));
+                        bottomRight = juce::jmax (bottomRight,
+                                                  juce::jmax (segment.getStartX(),
+                                                              segment.getEndX()));
+                    }
+                }
+            }
+
+            const auto joinX = (bottomRight > bottomLeft)
+                                 ? (bottomLeft + bottomRight) * 0.5f
+                                 : gBounds.getCentreX();
+
+            // Vertical slice through that point: the lowest two crossings are
+            // the bottom stroke, giving its position and thickness.
+            std::vector<float> crossings;
+
+            for (const auto& segment : segments)
+            {
+                const auto x1 = segment.getStartX();
+                const auto x2 = segment.getEndX();
+
+                if (joinX < juce::jmin (x1, x2) - 0.01f
+                    || joinX > juce::jmax (x1, x2) + 0.01f)
+                {
+                    continue;
+                }
+
+                const auto dx = x2 - x1;
+
+                if (std::abs (dx) < 1.0e-4f)
+                {
+                    crossings.push_back (segment.getStartY());
+                    crossings.push_back (segment.getEndY());
+                }
+                else
+                {
+                    const auto amount = (joinX - x1) / dx;
+                    crossings.push_back (segment.getStartY()
+                                         + (segment.getEndY() - segment.getStartY())
+                                               * amount);
+                }
+            }
+
+            std::sort (crossings.begin(), crossings.end());
+
+            auto bottomEdge = bottomY;
+            auto strokeThickness = 0.09f * titleFont.getHeight();
+
+            if (! crossings.empty())
+            {
+                bottomEdge = crossings.back();
+
+                for (auto index = static_cast<int> (crossings.size()) - 2;
+                     index >= 0; --index)
+                {
+                    if (crossings[static_cast<size_t> (index)] < bottomEdge - 0.5f)
+                    {
+                        strokeThickness = bottomEdge - crossings[static_cast<size_t> (index)];
+                        break;
+                    }
+                }
+            }
+
+            if (strokeThickness < lineScale)
+                strokeThickness = 0.09f * titleFont.getHeight();
+
+            const auto startX = eBounds.getX();
+            const auto length = joinX - startX;
+
+            if (length > 4.0f * lineScale)
+            {
+                const auto fadeLength = juce::jmin (length * 0.5f,
+                                                    juce::jmax (eBounds.getWidth(),
+                                                                16.0f * lineScale));
+                const auto fadeEndX = startX + fadeLength;
+
+                auto makeUnderlineGradient = [startX, fadeEndX] (juce::Colour colour)
+                {
+                    return juce::ColourGradient (colour.withAlpha (0.0f), startX, 0.0f,
+                                                 colour.withAlpha (1.0f), fadeEndX, 0.0f,
+                                                 false);
+                };
+
+                const auto coreTop = bottomEdge - strokeThickness;
+                const auto coreBottom = bottomEdge;
+                const auto outline = lineScale;
+                const auto bandEndX = joinX - 1.5f * lineScale;
+
+                // Open outline: top and bottom bands only, so no white cap is
+                // left at the start or across the transition to the g.
+                if (bandEndX > startX)
+                {
+                    juce::Path outlinePath;
+                    outlinePath.addRectangle (juce::Rectangle<float> (
+                        startX, coreTop - outline, bandEndX - startX, outline));
+                    outlinePath.addRectangle (juce::Rectangle<float> (
+                        startX, coreBottom, bandEndX - startX, outline));
+
+                    g.setGradientFill (makeUnderlineGradient (juce::Colours::white));
+                    g.fillPath (outlinePath);
+                }
+
+                g.setGradientFill (makeUnderlineGradient (gGlyph->colour));
+                g.fillRect (juce::Rectangle<float> (startX, coreTop,
+                                                    joinX - startX, strokeThickness));
+            }
         }
 
         int tIndex = -1;
@@ -433,9 +563,10 @@ public:
             }
 
             auto endX = tipX + rightPartLength;
-            // Start inside the crossbar tip so the coloured core covers the
-            // glyph outline and the two strokes blend seamlessly.
-            const auto startX = tipX - 1.5f * lineScale;
+            // Start well inside the crossbar tip so the coloured core covers
+            // the glyph's outline (including its anti-aliased edge) and the two
+            // strokes blend without a white seam.
+            const auto startX = tipX - 3.0f * lineScale;
 
             if (nextGlyphX < 1.0e8f)
                 endX = juce::jmin (endX, nextGlyphX - 2.0f * lineScale);
@@ -446,6 +577,18 @@ public:
                 const auto coreBottom = crossbarCentreY + crossbarHeight * 0.5f;
                 const auto outline = lineScale;
                 const auto outerTop = coreTop - outline;
+
+                // The letter is built from overlapping contours, so the white
+                // outline of the stem shows as a seam inside the crossbar.
+                // Fill that part with the letter colour again before the
+                // crossbar is extended. The top and bottom contours are left
+                // untouched.
+                const auto seamLeft = juce::jmin (stemRight - lineScale, tipX);
+
+                g.setColour (tGlyph.colour);
+                g.fillRect (juce::Rectangle<float> (seamLeft, coreTop - lineScale,
+                                                    tipX - seamLeft,
+                                                    crossbarHeight + lineScale));
 
                 // Open C-shaped outline: top and bottom bands only, so no
                 // white line is drawn across the transition to the letter.
@@ -554,6 +697,26 @@ public:
         g.setFont (juce::FontOptions { 14.0f });
         g.drawFittedText (text, juce::Rectangle<int> (width, height).reduced (8, 5),
                           juce::Justification::centredLeft, 3);
+    }
+
+    // The bubble that JUCE shows while a slider is dragged uses the same box as
+    // the tooltip, without an arrow.
+    void drawBubble (juce::Graphics& g, juce::BubbleComponent&,
+                     const juce::Point<float>&,
+                     const juce::Rectangle<float>& body) override
+    {
+        const auto bounds = body.reduced (0.5f);
+
+        g.setColour (juce::Colour (0xff2A0A0A));
+        g.fillRoundedRectangle (bounds, 4.0f);
+
+        g.setColour (juce::Colour (0xff960019));
+        g.drawRoundedRectangle (bounds, 4.0f, 1.0f);
+    }
+
+    juce::Font getSliderPopupFont (juce::Slider&) override
+    {
+        return juce::Font (juce::FontOptions { 14.0f });
     }
 
     // Brightness bars: black track, channel colour with alpha proportional to

@@ -397,12 +397,20 @@ void PatchEditor::updateRangeFeedback()
     if (updatingFields)
         return;
 
-    const auto valid = ! getTargetChannels().empty();
+    const auto targets = getTargetChannels();
+    const auto valid = ! targets.empty();
 
     channelsEditor.setColour (juce::TextEditor::outlineColourId,
                               valid ? juce::Colours::white.withAlpha (0.18f)
                                     : juce::Colour (0xff960019));
     channelsEditor.repaint();
+
+    if (targets.empty())
+        applyButton.setTooltip ("Enter a valid channel range first");
+    else if (targets.size() == 1)
+        applyButton.setTooltip ("Save this channel's patch and close");
+    else
+        applyButton.setTooltip ("Save these channels' patches and close");
 
     applyButton.setEnabled (valid);
     applyButton.setAlpha (valid ? 1.0f : 0.4f);

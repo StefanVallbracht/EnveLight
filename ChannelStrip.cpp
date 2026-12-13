@@ -12,7 +12,10 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
     slider.setColour (juce::Slider::backgroundColourId, juce::Colours::black);
     slider.setColour (juce::Slider::trackColourId, juce::Colours::white);
     slider.setColour (juce::Slider::thumbColourId, juce::Colours::white);
-    slider.setPopupDisplayEnabled (false, false, nullptr);
+    slider.setColour (juce::TooltipWindow::textColourId, juce::Colour (0xffE6C4C4));
+    // Show the level in a bubble while the bar is dragged. The hover tooltip is
+    // suppressed by JUCE while a mouse button is down, so it cannot be reused.
+    slider.setPopupDisplayEnabled (true, false, nullptr);
     // Touchpad and mouse wheel should not change a DMX level by accident.
     slider.setScrollWheelEnabled (false);
     addAndMakeVisible (slider);

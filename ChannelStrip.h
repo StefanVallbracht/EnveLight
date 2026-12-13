@@ -34,13 +34,19 @@ public:
     void mouseDown (const juce::MouseEvent& event) override;
 
 private:
-    // The tooltip reports the current DMX level instead of a fixed string.
+    // The tooltip and the drag bubble report the current DMX level instead of a
+    // fixed string.
     class LevelSlider : public juce::Slider
     {
     public:
         juce::String getTooltip() override
         {
             return "Level: " + juce::String (static_cast<int> (getValue()));
+        }
+
+        juce::String getTextFromValue (double value) override
+        {
+            return "Level: " + juce::String (juce::roundToInt (value));
         }
     };
 
