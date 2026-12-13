@@ -10,7 +10,8 @@
 #include "PluginProcessor.h"
 
 // One DMX channel: title, solo/mute toggles and the brightness bar.
-class ChannelStrip : public juce::Component
+class ChannelStrip : public juce::Component,
+                     public juce::SettableTooltipClient
 {
 public:
     ChannelStrip (EnveLightAudioProcessor& processorToUse,
@@ -33,13 +34,23 @@ public:
     void mouseDown (const juce::MouseEvent& event) override;
 
 private:
+    // The tooltip reports the current DMX level instead of a fixed string.
+    class LevelSlider : public juce::Slider
+    {
+    public:
+        juce::String getTooltip() override
+        {
+            return "Level: " + juce::String (static_cast<int> (getValue()));
+        }
+    };
+
     void updateButtonsFromProcessor();
 
     EnveLightAudioProcessor& processor;
     PatchData& patch;
     const int channel;
 
-    juce::Slider slider;
+    LevelSlider slider;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> sliderAttachment;
     juce::TextButton soloButton { "S" };
     juce::TextButton muteButton { "M" };

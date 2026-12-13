@@ -108,9 +108,13 @@ PatchEditor::PatchEditor (PatchData& patchData,
     channelsEditor.setTooltip ("One channel, a range (12-19) or a list (12, 14, 20-22)");
     channelsEditor.onTextChange = [this] { updateRangeFeedback(); };
     configureEditor (labelEditor, false, "e.g. Color, Fog");
+    labelEditor.setTooltip ("Name shown above the channel's brightness bar");
     configureEditor (fixtureEditor, false, "e.g. PAR 64");
+    fixtureEditor.setTooltip ("Fixture type, e.g. PAR 64");
     configureEditor (groupEditor, false, "Group Name");
+    groupEditor.setTooltip ("Group name; leave empty to keep the channel ungrouped");
     configureEditor (notesEditor, true, "Notes for this channel...");
+    notesEditor.setTooltip ("Notes for this channel (stored in the patch only)");
 
     configureBox (colourBox);
     colourBox.addItemList (PatchData::getColourNames(), 1);
@@ -198,6 +202,9 @@ PatchEditor::PatchEditor (PatchData& patchData,
 
     previousButton.setTooltip ("Previous patch");
     nextButton.setTooltip ("Next patch");
+    clearButton.setTooltip ("Clear all fields (then Apply to save)");
+    cancelButton.setTooltip ("Discard changes and close");
+    applyButton.setTooltip ("Save this channel's patch and close");
 
     for (auto* button : { &clearButton, &cancelButton, &applyButton,
                           &previousButton, &nextButton })

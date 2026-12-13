@@ -59,6 +59,10 @@ private:
     PatchEditor patchEditor;
     ColourEditorDialog colourDialog;
 
+    // One instance is enough for the whole editor; it forwards to the
+    // look-and-feel for the actual drawing.
+    juce::TooltipWindow tooltipWindow { this, 700 };
+
     juce::Rectangle<int> titleArea;
     juce::Rectangle<int> toolbarArea;
     juce::Rectangle<int> consoleArea;

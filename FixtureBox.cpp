@@ -48,6 +48,8 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
     applyGroupState();
     setSize (widthForColumns (1), heightForChannels (0, 1));
 
+    setTooltip (juce::String::fromUTF8 ("Drag to reorder \xc2\xb7 double-click for the group colour"));
+
     startTimerHz (24);
 }
 

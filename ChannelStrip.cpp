@@ -70,6 +70,15 @@ void ChannelStrip::refresh()
     slider.setColour (juce::Slider::trackColourId, titleColour);
     slider.setColour (juce::Slider::thumbColourId, titleColour);
 
+    juce::String tip ("Ch ");
+    tip << channel;
+
+    if (info.label.isNotEmpty())
+        tip << juce::String::fromUTF8 (" \xe2\x80\x93 ") << info.label;
+
+    tip << juce::String::fromUTF8 (" \xc2\xb7 click to open the patch editor");
+    setTooltip (tip);
+
     updateButtonsFromProcessor();
     repaint();
 }

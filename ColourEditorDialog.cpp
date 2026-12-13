@@ -37,6 +37,13 @@ ColourEditorDialog::ColourEditorDialog()
     configureColourEditor (blueEditor, 3);
     configureColourEditor (alphaEditor, 3);
 
+    const auto enDash = juce::String::fromUTF8 ("\xe2\x80\x93");
+    hexEditor.setTooltip ("Hex colour, e.g. #FF0000 or #FF0000FF");
+    redEditor.setTooltip ("Red (0" + enDash + "255)");
+    greenEditor.setTooltip ("Green (0" + enDash + "255)");
+    blueEditor.setTooltip ("Blue (0" + enDash + "255)");
+    alphaEditor.setTooltip ("Alpha (0" + enDash + "255)");
+
     const std::array<juce::TextEditor*, 4> components { &redEditor, &greenEditor,
                                                         &blueEditor, &alphaEditor };
 
@@ -53,6 +60,10 @@ ColourEditorDialog::ColourEditorDialog()
     addAndMakeVisible (resetButton);
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (okButton);
+
+    resetButton.setTooltip ("Reset to the original colour");
+    cancelButton.setTooltip ("Close without applying");
+    okButton.setTooltip ("Apply this colour and close");
 
     for (auto* button : { &resetButton, &cancelButton })
     {

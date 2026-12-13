@@ -537,6 +537,25 @@ public:
         g.drawFittedText (text, area, juce::Justification::centred, 1);
     }
 
+    void drawTooltip (juce::Graphics& g, const juce::String& text,
+                      int width, int height) override
+    {
+        const auto bounds = juce::Rectangle<float> (static_cast<float> (width),
+                                                    static_cast<float> (height))
+                                .reduced (0.5f);
+
+        g.setColour (juce::Colour (0xff2A0A0A));
+        g.fillRoundedRectangle (bounds, 4.0f);
+
+        g.setColour (juce::Colour (0xff960019));
+        g.drawRoundedRectangle (bounds, 4.0f, 1.0f);
+
+        g.setColour (juce::Colour (0xffE6C4C4));
+        g.setFont (juce::FontOptions { 14.0f });
+        g.drawFittedText (text, juce::Rectangle<int> (width, height).reduced (8, 5),
+                          juce::Justification::centredLeft, 3);
+    }
+
     // Brightness bars: black track, channel colour with alpha proportional to
     // the value, so 0 is black and 255 is the full colour.
     void drawLinearSlider (juce::Graphics& g,

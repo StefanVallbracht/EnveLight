@@ -72,6 +72,10 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     exportButton.setButtonText ("Export Patch Settings");
     importButton.setButtonText ("Import Patch Settings");
 
+    patchButton.setTooltip ("Show or hide the patch editor");
+    exportButton.setTooltip ("Save all patch settings to a JSON file");
+    importButton.setTooltip ("Load patch settings from a JSON file");
+
     hideUnpatchedButton.setClickingTogglesState (true);
     hideUnpatchedButton.setTooltip ("Hide channels that have no patch label");
 
@@ -324,6 +328,7 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
     if (connected)
     {
         connectButton.setButtonText ("Connected");
+        connectButton.setTooltip (juce::String::fromUTF8 ("Connected \xe2\x80\x93 click to disconnect"));
         connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonConnectedColour);
         connectButton.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
         consoleText = usb.getConnectionInfoString();
@@ -331,6 +336,7 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
     else
     {
         connectButton.setButtonText ("Connect");
+        connectButton.setTooltip ("Click to connect to the USB DMX interface");
         connectButton.setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
         connectButton.setColour (juce::TextButton::textColourOffId, gp.buttonTextOffColour);
 

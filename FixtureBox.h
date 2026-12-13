@@ -14,6 +14,7 @@
 // strips that belong to the group. The body either uses the group colour or,
 // in live mode, follows the current channel levels.
 class FixtureBox : public juce::Component,
+                   public juce::SettableTooltipClient,
                    private juce::Timer
 {
 public:
