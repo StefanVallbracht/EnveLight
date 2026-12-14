@@ -106,6 +106,12 @@ void ChannelStrip::paint (juce::Graphics& g)
 
     auto titleArea = area.removeFromTop (titleHeight);
 
+    // A small dark plaque keeps the label readable over bright live
+    // backgrounds (for example a fully lit red channel).
+    const auto labelBounds = titleArea.reduced (1, 1).toFloat();
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillRoundedRectangle (labelBounds, 3.0f);
+
     g.setColour (titleColour);
     g.setFont (juce::FontOptions { 11.0f, juce::Font::bold });
 

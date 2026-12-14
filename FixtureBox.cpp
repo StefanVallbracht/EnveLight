@@ -143,12 +143,13 @@ juce::Colour FixtureBox::computeLiveBodyColour() const
     if (strips.empty())
         return juce::Colours::black;
 
-    // Add the channel colours like light (DMX mix): each channel contributes
-    // its colour scaled by its level. Clamping keeps overdrive at full white
-    // instead of wrapping around.
+    // Add the channel colours like light (DMX mix) for the hue, then scale by
+    // the average level across the whole fixture. That keeps RGB at 100 % white
+    // but makes a partly lit bar (for example one of seven segments) darker.
     float red = 0.0f;
     float green = 0.0f;
     float blue = 0.0f;
+    float levelSum = 0.0f;
 
     for (const auto& strip : strips)
     {
@@ -158,11 +159,21 @@ juce::Colour FixtureBox::computeLiveBodyColour() const
         red += colour.getFloatRed() * level;
         green += colour.getFloatGreen() * level;
         blue += colour.getFloatBlue() * level;
+        levelSum += level;
     }
 
-    return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red),
-                                        juce::jlimit (0.0f, 1.0f, green),
-                                        juce::jlimit (0.0f, 1.0f, blue),
+    const auto peak = juce::jmax (red, juce::jmax (green, blue));
+
+    if (peak <= 0.0f)
+        return juce::Colours::black;
+
+    const auto brightness = juce::jlimit (0.0f, 1.0f,
+                                          levelSum / static_cast<float> (strips.size()));
+    const auto scale = brightness / peak;
+
+    return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red * scale),
+                                        juce::jlimit (0.0f, 1.0f, green * scale),
+                                        juce::jlimit (0.0f, 1.0f, blue * scale),
                                         1.0f);
 }
 
