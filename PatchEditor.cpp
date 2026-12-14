@@ -173,15 +173,7 @@ PatchEditor::PatchEditor (PatchData& patchData,
         groupEditor.setText (name, false);
     };
 
-    numberLabelsButton.setTooltip ("Append 1, 2, 3... to the label when patching several channels");
-    numberLabelsButton.setToggleState (true, juce::dontSendNotification);
-    numberLabelsButton.setColour (juce::ToggleButton::textColourId, juce::Colour (0xffD8BEBE));
-    numberLabelsButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffE0AE32));
-    numberLabelsButton.setColour (juce::ToggleButton::tickDisabledColourId,
-                                  juce::Colours::white.withAlpha (0.2f));
-
     addAndMakeVisible (channelsEditor);
-    addAndMakeVisible (numberLabelsButton);
     addAndMakeVisible (labelEditor);
     addAndMakeVisible (fixtureEditor);
     addAndMakeVisible (groupEditor);
@@ -292,11 +284,7 @@ void PatchEditor::resized()
     area.removeFromTop (32);
 
     auto rangeRow = area.removeFromTop (rowHeight);
-    const auto numberLabelsWidth = 168;
-    channelsEditor.setBounds (rangeRow.removeFromLeft (rangeRow.getWidth()
-                                                       - numberLabelsWidth - 8));
-    rangeRow.removeFromLeft (8);
-    numberLabelsButton.setBounds (rangeRow);
+    channelsEditor.setBounds (rangeRow);
 
     area.removeFromTop (rowGap);
 
@@ -500,9 +488,7 @@ void PatchEditor::commit()
     const auto fixture = fixtureEditor.getText().trim();
     const auto group = groupEditor.getText().trim();
     const auto notes = notesEditor.getText().trim();
-    const auto numbered = numberLabelsButton.getToggleState()
-                       && targets.size() > 1
-                       && baseLabel.isNotEmpty();
+    const auto numbered = targets.size() > 1 && baseLabel.isNotEmpty();
     const auto labelStem = numbered ? stripTrailingNumber (baseLabel) : baseLabel;
 
     for (size_t index = 0; index < targets.size(); ++index)

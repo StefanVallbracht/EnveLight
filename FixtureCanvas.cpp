@@ -99,7 +99,7 @@ void FixtureCanvas::rebuild()
     {
         const auto& info = patch.getChannel (channel);
 
-        if (hideUnpatched && info.label.trim().isEmpty())
+        if (hideUnpatched && ! info.hasMetadata())
             continue;
 
         if (info.group.isNotEmpty())

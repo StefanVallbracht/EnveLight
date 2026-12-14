@@ -97,7 +97,8 @@ released on disconnect.
 - Effective state is `solo = channel solo || group solo` and
   `mute = channel mute || group mute`. If any effective solo is active, only
   soloed channels receive output. Mute always wins over solo.
-- The **Hide unpatched** toggle hides every channel without a patch label.
+- The **Hide unpatched** toggle hides every channel without any patch details
+  (label, fixture, group, colour or notes), so grouped channels stay visible.
 - **Import Patch Settings** and **Export Patch Settings** sit above each other on
   the right and exchange the whole patch.
 
@@ -112,10 +113,12 @@ channel:
 - free-form notes
 
 The patch dialog has **Clear** (empty the fields but keep the dialog open),
-**Cancel** (discard) and **Apply** (store and close). The `<` and `>` arrows in
+**Cancel** (discard) and **Apply** (store and close). The Channels field accepts
+`12`, `12-19` or `12,14,20-22`; when several channels get a label it is numbered
+automatically (`Front 1`, `Front 2`, ...). The `<` and `>` arrows in
 the top-right corner step to the previous or next channel and apply the current
-fields first; with **Hide unpatched** active they skip channels without a patch
-label. The palette sits directly next to the colour button, and a chosen colour
+fields first; with **Hide unpatched** active they skip channels without patch
+details. The palette sits directly next to the colour button, and a chosen colour
 is applied immediately and verbatim, without a contrast fallback. A custom
 colour that is not part of the palette shows as **None** in the dropdown while
 keeping its stored value in the colour button.

@@ -77,7 +77,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     importButton.setTooltip ("Load patch settings from a JSON file");
 
     hideUnpatchedButton.setClickingTogglesState (true);
-    hideUnpatchedButton.setTooltip ("Hide channels that have no patch label");
+    hideUnpatchedButton.setTooltip ("Hide channels with no patch details");
 
     blackoutButton.setClickingTogglesState (true);
     blackoutButton.setTooltip ("Send zero to every DMX channel");

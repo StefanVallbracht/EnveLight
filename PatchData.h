@@ -69,8 +69,9 @@ public:
     juce::StringArray getFixtureNames() const;
 
     // Returns the next channel in the given direction (+1 or -1), or -1 when
-    // there is none. onlyPatched skips channels without a patch label, which is
-    // the same rule the grid uses for "Hide unpatched".
+    // there is none. onlyPatched skips channels without patch metadata (label,
+    // fixture, group, colour or notes), which is the same rule the grid uses
+    // for "Hide unpatched".
     int findAdjacentChannel (int from, int direction, bool onlyPatched) const;
 
     // Parses "12", "12-19" or "12,14,20-22" into a sorted, duplicate-free

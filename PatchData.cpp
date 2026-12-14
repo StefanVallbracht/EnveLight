@@ -288,7 +288,7 @@ int PatchData::findAdjacentChannel (int from, int direction, bool onlyPatched) c
          channel >= 1 && channel <= numChannels;
          channel += step)
     {
-        if (! onlyPatched || getChannel (channel).label.trim().isNotEmpty())
+        if (! onlyPatched || getChannel (channel).hasMetadata())
             return channel;
     }
 

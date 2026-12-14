@@ -345,15 +345,23 @@ namespace
         second.label = "Back light";
         patch.setChannel (20, second);
 
-        // Skipping unpatched channels lands on the next labelled one.
+        // A channel that only has group metadata counts as patched too, so a
+        // group patched without labels still stays reachable from the dialog.
+        PatchData::ChannelInfo grouped;
+        grouped.group = "Front";
+        patch.setChannel (30, grouped);
+
+        // Skipping unpatched channels lands on the next patched one.
         expect (patch.findAdjacentChannel (5, 1, true) == 10,
                 "skips empty channels forward");
         expect (patch.findAdjacentChannel (10, 1, true) == 20,
                 "finds the next patched channel");
+        expect (patch.findAdjacentChannel (20, 1, true) == 30,
+                "a channel with only a group is patched");
         expect (patch.findAdjacentChannel (15, -1, true) == 10,
                 "skips empty channels backward");
-        expect (patch.findAdjacentChannel (20, 1, true) == -1,
-                "no patched channel after the last");
+        expect (patch.findAdjacentChannel (30, 1, true) == -1,
+                "no patched channel after the group-only channel");
         expect (patch.findAdjacentChannel (10, -1, true) == -1,
                 "no patched channel before the first");
     }

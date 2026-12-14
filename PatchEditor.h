@@ -65,7 +65,6 @@ private:
     std::function<void (int)> onChannelChanged;
 
     juce::TextEditor channelsEditor;
-    juce::ToggleButton numberLabelsButton { "Number labels" };
     juce::TextEditor labelEditor;
     juce::TextEditor fixtureEditor;
     juce::TextEditor groupEditor;
