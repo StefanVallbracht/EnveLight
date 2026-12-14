@@ -143,35 +143,27 @@ juce::Colour FixtureBox::computeLiveBodyColour() const
     if (strips.empty())
         return juce::Colours::black;
 
-    float sumWeight = 0.0f;
-    float sumRed = 0.0f;
-    float sumGreen = 0.0f;
-    float sumBlue = 0.0f;
-    float levelSum = 0.0f;
+    // Add the channel colours like light (DMX mix): each channel contributes
+    // its colour scaled by its level. Clamping keeps overdrive at full white
+    // instead of wrapping around.
+    float red = 0.0f;
+    float green = 0.0f;
+    float blue = 0.0f;
 
     for (const auto& strip : strips)
     {
         const auto level = juce::jlimit (0.0f, 1.0f, strip->getLevel01());
         const auto colour = strip->getSignalColour();
 
-        sumWeight += level;
-        sumRed += colour.getFloatRed() * level;
-        sumGreen += colour.getFloatGreen() * level;
-        sumBlue += colour.getFloatBlue() * level;
-        levelSum += level;
+        red += colour.getFloatRed() * level;
+        green += colour.getFloatGreen() * level;
+        blue += colour.getFloatBlue() * level;
     }
 
-    if (sumWeight <= 0.0f)
-        return juce::Colours::black;
-
-    const auto mixed = juce::Colour::fromFloatRGBA (sumRed / sumWeight,
-                                                    sumGreen / sumWeight,
-                                                    sumBlue / sumWeight,
-                                                    1.0f);
-    const auto averageLevel = juce::jlimit (0.0f, 1.0f,
-                                            levelSum / static_cast<float> (strips.size()));
-
-    return juce::Colours::black.interpolatedWith (mixed, averageLevel);
+    return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red),
+                                        juce::jlimit (0.0f, 1.0f, green),
+                                        juce::jlimit (0.0f, 1.0f, blue),
+                                        1.0f);
 }
 
 void FixtureBox::updateChildrenColours()
