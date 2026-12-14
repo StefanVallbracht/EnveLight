@@ -61,6 +61,8 @@ public:
     const GroupInfo* findGroup (const juce::String& name) const noexcept;
     GroupInfo* createGroup (const juce::String& name);
     bool renameGroup (const juce::String& oldName, const juce::String& newName);
+    // Removes a group and ungroups its channels. Returns the removed index, or -1.
+    int removeGroup (const juce::String& name);
     void touchGroup (const GroupInfo& info);
     bool moveGroup (const juce::String& name, int newIndex);
     int getGroupIndex (const juce::String& name) const noexcept;

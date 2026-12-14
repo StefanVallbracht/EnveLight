@@ -15,6 +15,7 @@ public:
     using GroupAcceptCallback = std::function<void (juce::String name,
                                                     juce::Colour,
                                                     bool liveMix)>;
+    using DeleteCallback = std::function<void()>;
 
     ColourEditorDialog();
     ~ColourEditorDialog() override;
@@ -33,7 +34,8 @@ public:
                     juce::Colour fallbackColour,
                     bool liveMix,
                     const juce::StringArray& otherNames,
-                    GroupAcceptCallback onAccept);
+                    GroupAcceptCallback onAccept,
+                    DeleteCallback onDelete = nullptr);
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -53,6 +55,7 @@ private:
     juce::Colour fallback;
     AcceptCallback onAccept;
     GroupAcceptCallback onGroupAccept;
+    DeleteCallback onDelete;
     bool groupMode = false;
     bool updatingFields = false;
 
@@ -74,6 +77,7 @@ private:
     juce::TextEditor alphaEditor;
 
     juce::TextButton resetButton { "Reset" };
+    juce::TextButton deleteButton { "Delete" };
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton okButton { "OK" };
 

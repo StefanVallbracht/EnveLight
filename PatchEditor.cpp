@@ -488,8 +488,26 @@ void PatchEditor::commit()
     const auto fixture = fixtureEditor.getText().trim();
     const auto group = groupEditor.getText().trim();
     const auto notes = notesEditor.getText().trim();
-    const auto numbered = targets.size() > 1 && baseLabel.isNotEmpty();
-    const auto labelStem = numbered ? stripTrailingNumber (baseLabel) : baseLabel;
+
+    juce::String labelStem = baseLabel;
+    bool numbered = false;
+
+    if (targets.size() > 1)
+    {
+        if (baseLabel.isNotEmpty())
+        {
+            numbered = true;
+            labelStem = stripTrailingNumber (baseLabel);
+        }
+        else
+        {
+            // No explicit label: fall back to the group or fixture name so
+            // multi-channel patches still get distinct, readable titles.
+            const auto derived = group.isNotEmpty() ? group : fixture;
+            numbered = derived.isNotEmpty();
+            labelStem = derived;
+        }
+    }
 
     for (size_t index = 0; index < targets.size(); ++index)
     {

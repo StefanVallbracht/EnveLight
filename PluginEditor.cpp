@@ -425,6 +425,22 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
                                     currentPatch.touchGroup (copy);
                                     safeThis->processor.patchChanged();
                                 }
+                            },
+                            [safeThis, groupName]
+                            {
+                                if (safeThis == nullptr)
+                                    return;
+
+                                const auto removedIndex =
+                                    safeThis->processor.getPatch().removeGroup (groupName);
+
+                                if (removedIndex < 0)
+                                    return;
+
+                                // Move slot-based solo/mute states with the groups so the
+                                // next group up does not inherit the removed slot's state.
+                                safeThis->processor.shiftGroupStatesAfterRemoval (removedIndex);
+                                safeThis->processor.patchChanged();
                             });
 
     colourDialog.setBounds ((getWidth() - colourDialog.getWidth()) / 2,

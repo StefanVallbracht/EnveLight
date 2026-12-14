@@ -170,6 +170,27 @@ bool PatchData::renameGroup (const juce::String& oldName, const juce::String& ne
     return true;
 }
 
+int PatchData::removeGroup (const juce::String& name)
+{
+    const auto trimmed = name.trim();
+
+    if (trimmed.isEmpty())
+        return -1;
+
+    const auto index = getGroupIndex (trimmed);
+
+    if (index < 0)
+        return -1;
+
+    for (auto& channel : channels)
+        if (channel.group == trimmed)
+            channel.group.clear();
+
+    groups.erase (groups.begin() + index);
+    renumberGroups();
+    return index;
+}
+
 void PatchData::touchGroup (const GroupInfo& info)
 {
     const auto trimmed = info.name.trim();

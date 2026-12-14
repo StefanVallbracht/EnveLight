@@ -52,6 +52,10 @@ public:
     // mapping, publishes the new host parameter names and tells the editor.
     void patchChanged();
 
+    // Keeps slot-based group solo/mute states aligned when a group is removed.
+    // Must be called on the message thread before patchChanged().
+    void shiftGroupStatesAfterRemoval (int removedIndex);
+
     void setChannelSolo (int channel, bool state);
     void setChannelMute (int channel, bool state);
     bool isChannelSolo (int channel) const noexcept;

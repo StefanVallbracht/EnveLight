@@ -77,14 +77,16 @@ ColourEditorDialog::ColourEditorDialog()
     addAndMakeVisible (hexEditor);
 
     addAndMakeVisible (resetButton);
+    addChildComponent (deleteButton);
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (okButton);
 
     resetButton.setTooltip ("Reset to the original colour");
+    deleteButton.setTooltip ("Delete this group and ungroup its channels");
     cancelButton.setTooltip ("Close without applying");
     okButton.setTooltip ("Apply this colour and close");
 
-    for (auto* button : { &resetButton, &cancelButton })
+    for (auto* button : { &resetButton, &deleteButton, &cancelButton })
     {
         button->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3A0D0D));
         button->setColour (juce::TextButton::textColourOffId, juce::Colour (0xffD8BEBE));
@@ -102,6 +104,14 @@ ColourEditorDialog::ColourEditorDialog()
     resetButton.onClick = [this]
     {
         selector.setCurrentColour (fallback, juce::sendNotification);
+    };
+
+    deleteButton.onClick = [this]
+    {
+        setVisible (false);
+
+        if (onDelete != nullptr)
+            onDelete();
     };
 
     cancelButton.onClick = [this] { setVisible (false); };
@@ -124,11 +134,13 @@ void ColourEditorDialog::open (const juce::String& headingText,
     fallback = fallbackColour;
     onAccept = std::move (callback);
     onGroupAccept = nullptr;
+    onDelete = nullptr;
     groupMode = false;
     liveMixButton.setVisible (false);
     nameLabel.setVisible (false);
     nameEditor.setVisible (false);
     backgroundLabel.setVisible (false);
+    deleteButton.setVisible (false);
     okButton.setEnabled (true);
     okButton.setAlpha (1.0f);
     okButton.setTooltip ("Apply this colour and close");
@@ -148,12 +160,14 @@ void ColourEditorDialog::openGroup (const juce::String& headingText,
                                     juce::Colour fallbackColour,
                                     bool liveMix,
                                     const juce::StringArray& otherNames,
-                                    GroupAcceptCallback callback)
+                                    GroupAcceptCallback callback,
+                                    DeleteCallback deleteCallback)
 {
     heading = headingText;
     fallback = fallbackColour;
     onAccept = nullptr;
     onGroupAccept = std::move (callback);
+    onDelete = std::move (deleteCallback);
     groupMode = true;
     otherGroupNames = otherNames;
     liveMixButton.setToggleState (liveMix, juce::dontSendNotification);
@@ -161,6 +175,7 @@ void ColourEditorDialog::openGroup (const juce::String& headingText,
     nameLabel.setVisible (true);
     nameEditor.setVisible (true);
     backgroundLabel.setVisible (true);
+    deleteButton.setVisible (true);
     nameEditor.setText (groupName, false);
     updateGroupNameFeedback();
     okButton.setTooltip ("Apply the group name and colour and close");
@@ -181,6 +196,24 @@ void ColourEditorDialog::paint (juce::Graphics& g)
 
     g.setColour (juce::Colours::white.withAlpha (0.35f));
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 8.0f, 1.0f);
+
+    // Group the colour settings on the same dark-red surface as the main view.
+    if (groupMode && backgroundLabel.isVisible())
+    {
+        auto panel = backgroundLabel.getBounds()
+                         .getUnion (selector.getBounds())
+                         .getUnion (hexEditor.getBounds())
+                         .getUnion (redEditor.getBounds())
+                         .getUnion (alphaEditor.getBounds())
+                         .getUnion (liveMixButton.getBounds())
+                         .expanded (8, 6)
+                         .toFloat();
+
+        g.setColour (juce::Colour (0xff320A0A));
+        g.fillRoundedRectangle (panel, 6.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (panel, 6.0f, 1.0f);
+    }
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions { 18.0f, juce::Font::bold });
@@ -230,10 +263,24 @@ void ColourEditorDialog::resized()
     alphaEditor.setBounds (rgbaRow.removeFromLeft (fieldWidth));
 
     auto buttonRow = area.removeFromBottom (32);
-    resetButton.setBounds (buttonRow.removeFromLeft (84));
-    okButton.setBounds (buttonRow.removeFromRight (84));
-    buttonRow.removeFromRight (8);
-    cancelButton.setBounds (buttonRow.removeFromRight (84));
+
+    if (groupMode)
+    {
+        const auto buttonWidth = 76;
+        resetButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
+        buttonRow.removeFromLeft (8);
+        deleteButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
+        okButton.setBounds (buttonRow.removeFromRight (buttonWidth));
+        buttonRow.removeFromRight (8);
+        cancelButton.setBounds (buttonRow.removeFromRight (buttonWidth));
+    }
+    else
+    {
+        resetButton.setBounds (buttonRow.removeFromLeft (84));
+        okButton.setBounds (buttonRow.removeFromRight (84));
+        buttonRow.removeFromRight (8);
+        cancelButton.setBounds (buttonRow.removeFromRight (84));
+    }
 
     if (groupMode)
         liveMixButton.setBounds (area.removeFromTop (26).withTrimmedTop (10));

@@ -111,6 +111,26 @@ namespace
 
         expect (! patch.renameGroup ("Stage", "  "), "empty new names are rejected");
         expect (patch.findGroup ("Stage") != nullptr, "the group survives a rejected rename");
+
+        PatchData removable;
+        removable.setChannel (1, makeInfo());
+        removable.setChannel (2, makeInfo());
+        removable.setChannel (3, makeInfo());
+        PatchData::ChannelInfo back = makeInfo();
+        back.group = "Back";
+        removable.setChannel (4, back);
+        removable.setChannel (5, back);
+
+        expect (removable.getGroupIndex ("Front") == 0, "Front is the first group");
+        expect (removable.getGroupIndex ("Back") == 1, "Back is the second group");
+        expect (removable.removeGroup ("Front") == 0, "removeGroup returns the old index");
+        expect (removable.findGroup ("Front") == nullptr, "the removed group is gone");
+        expect (removable.getGroupIndex ("Back") == 0, "later groups move up one slot");
+        expect (removable.getChannel (1).group.isEmpty(), "channel 1 was ungrouped");
+        expect (removable.getChannel (2).group.isEmpty(), "channel 2 was ungrouped");
+        expect (removable.getChannel (3).group.isEmpty(), "channel 3 was ungrouped");
+        expect (removable.getChannel (4).group == "Back", "other groups keep their channels");
+        expect (removable.removeGroup ("Missing") == -1, "removing a missing group fails");
     }
 
     void testGroupOrder()

@@ -107,6 +107,45 @@ void EnveLightAudioProcessor::setChannelMute (int channel, bool state)
     channelMute[static_cast<size_t> (channel - 1)].store (state);
 }
 
+void EnveLightAudioProcessor::shiftGroupStatesAfterRemoval (int removedIndex)
+{
+    if (removedIndex < 0 || removedIndex >= numGroups)
+        return;
+
+    // Group solo/mute are host parameters by slot (g1s/g1m ...). When a group is
+    // removed the following groups move up one slot, so move the current values
+    // with them and clear the freed slot. This prevents a spontaneous state jump.
+    // Existing host automation on slot IDs is still slot-based by design.
+    auto moveParam = [this] (int fromSlot, int toSlot, bool solo)
+    {
+        const auto paramId = "g" + juce::String (toSlot) + (solo ? "s" : "m");
+        const auto value = solo ? groupSoloParams[static_cast<size_t> (fromSlot - 1)]->load()
+                                : groupMuteParams[static_cast<size_t> (fromSlot - 1)]->load();
+
+        if (auto* param = parameters.getParameter (paramId))
+            param->setValueNotifyingHost (param->convertTo0to1 (value));
+    };
+
+    const auto lastUsedSlot = juce::jmin (numGroups, static_cast<int> (patch.getGroups().size()) + 1);
+
+    for (int slot = removedIndex + 1; slot < lastUsedSlot; ++slot)
+    {
+        moveParam (slot + 1, slot, true);
+        moveParam (slot + 1, slot, false);
+    }
+
+    if (lastUsedSlot >= 1 && lastUsedSlot <= numGroups)
+    {
+        for (const bool solo : { true, false })
+        {
+            const auto paramId = "g" + juce::String (lastUsedSlot) + (solo ? "s" : "m");
+
+            if (auto* param = parameters.getParameter (paramId))
+                param->setValueNotifyingHost (0.0f);
+        }
+    }
+}
+
 void EnveLightAudioProcessor::refreshGroupMapping()
 {
     for (auto& slot : channelGroupSlot)
