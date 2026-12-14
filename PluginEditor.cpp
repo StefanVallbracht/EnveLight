@@ -294,6 +294,7 @@ void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcas
         return;
 
     canvas.rebuild();
+    patchEditor.refreshLists();
     repaint();
 }
 
@@ -398,17 +399,25 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
                            : ColourUtils::fromHex (group->backgroundColour, fallback);
     const auto liveBackground = group->liveBackground;
 
+    auto otherNames = patch.getGroupNames();
+    otherNames.removeString (groupName);
+
     juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
 
-    colourDialog.openGroup ("Group: " + groupName, initial, fallback, liveBackground,
-                            [safeThis, groupName] (juce::Colour colour, bool liveMix) mutable
+    colourDialog.openGroup ("Group", groupName, initial, fallback, liveBackground, otherNames,
+                            [safeThis, groupName] (juce::String newName, juce::Colour colour,
+                                                   bool liveMix)
                             {
                                 if (safeThis == nullptr)
                                     return;
 
                                 auto& currentPatch = safeThis->processor.getPatch();
 
-                                if (auto* currentGroup = currentPatch.findGroup (groupName))
+                                if (newName != groupName
+                                    && ! currentPatch.renameGroup (groupName, newName))
+                                    return;
+
+                                if (auto* currentGroup = currentPatch.findGroup (newName))
                                 {
                                     auto copy = *currentGroup;
                                     copy.backgroundColour = ColourUtils::toHex (colour);

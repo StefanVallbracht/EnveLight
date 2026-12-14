@@ -34,6 +34,10 @@ public:
     // changed while the dialog is open.
     void refreshNavigation();
 
+    // Rebuilds the fixture and group lists after a patch change. If a group
+    // was renamed, the group field follows it unless the user edited it.
+    void refreshLists();
+
     void paint (juce::Graphics& g) override;
     void resized() override;
 
@@ -77,6 +81,7 @@ private:
     juce::TextButton applyButton { "Apply" };
 
     juce::String colourHex;
+    juce::String loadedGroup;
     bool updatingFields = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchEditor)

@@ -12,7 +12,9 @@ class ColourEditorDialog : public juce::Component,
 {
 public:
     using AcceptCallback = std::function<void (juce::Colour)>;
-    using GroupAcceptCallback = std::function<void (juce::Colour, bool liveMix)>;
+    using GroupAcceptCallback = std::function<void (juce::String name,
+                                                    juce::Colour,
+                                                    bool liveMix)>;
 
     ColourEditorDialog();
     ~ColourEditorDialog() override;
@@ -22,11 +24,15 @@ public:
                juce::Colour fallbackColour,
                AcceptCallback onAccept);
 
-    // Group variant: adds the "Live colour mix" switch and reports its state.
+    // Group variant: adds the group name field and the "Live colour mix"
+    // switch. otherNames holds the other group names so duplicates can be
+    // rejected before renaming.
     void openGroup (const juce::String& headingText,
+                    const juce::String& groupName,
                     juce::Colour initialColour,
                     juce::Colour fallbackColour,
                     bool liveMix,
+                    const juce::StringArray& otherNames,
                     GroupAcceptCallback onAccept);
 
     void paint (juce::Graphics& g) override;
@@ -40,6 +46,8 @@ private:
     void applyRgbaFields();
     void accept();
     void updateEditorColours();
+    bool isGroupNameValid() const;
+    void updateGroupNameFeedback();
 
     juce::String heading;
     juce::Colour fallback;
@@ -53,6 +61,10 @@ private:
                                   | juce::ColourSelector::showSliders
                                   | juce::ColourSelector::showColourspace };
 
+    juce::Label nameLabel { {}, "Name" };
+    juce::TextEditor nameEditor;
+    juce::Label backgroundLabel { {}, "Background Colour" };
+
     juce::Label hexLabel { {}, "Hex" };
     juce::TextEditor hexEditor;
     juce::Label rgbaLabel { {}, "RGBA" };
@@ -65,7 +77,8 @@ private:
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton okButton { "OK" };
 
-    juce::ToggleButton liveMixButton { "Live colour mix" };
+    juce::ToggleButton liveMixButton { "Live colour mix (follows channel levels)" };
+    juce::StringArray otherGroupNames;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ColourEditorDialog)
 };

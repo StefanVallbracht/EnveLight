@@ -131,7 +131,10 @@ bool PatchData::renameGroup (const juce::String& oldName, const juce::String& ne
     const auto oldTrimmed = oldName.trim();
     const auto newTrimmed = newName.trim();
 
-    if (oldTrimmed.isEmpty() || newTrimmed.isEmpty() || oldTrimmed == newTrimmed)
+    if (oldTrimmed.isEmpty() || newTrimmed.isEmpty())
+        return false;
+
+    if (oldTrimmed == newTrimmed)
         return findGroup (oldTrimmed) != nullptr;
 
     auto* group = findGroup (oldTrimmed);

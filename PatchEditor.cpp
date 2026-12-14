@@ -243,6 +243,24 @@ void PatchEditor::setChannel (int newChannel)
     repaint();
 }
 
+void PatchEditor::refreshLists()
+{
+    const auto currentGroup = groupEditor.getText().trim();
+    const auto channelGroup = patch.getChannel (channel).group;
+
+    // A rename updates the channel's group name. Follow it if the field still
+    // shows the name it was loaded with; a name typed by the user stays.
+    if (currentGroup == loadedGroup && currentGroup != channelGroup)
+    {
+        const juce::ScopedValueSetter<bool> guard (updatingFields, true);
+        groupEditor.setText (channelGroup, false);
+        loadedGroup = channelGroup;
+    }
+
+    refreshGroupBox();
+    refreshFixtureBox();
+}
+
 void PatchEditor::refreshNavigation()
 {
     updateNavigationButtons();
@@ -374,6 +392,7 @@ void PatchEditor::loadFields()
         labelEditor.setText (info.label, false);
         fixtureEditor.setText (info.fixture, false);
         groupEditor.setText (info.group, false);
+        loadedGroup = info.group;
         notesEditor.setText (info.notes, false);
 
         colourHex = info.colour;

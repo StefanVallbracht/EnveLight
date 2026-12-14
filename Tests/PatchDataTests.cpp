@@ -108,6 +108,9 @@ namespace
         expect (patch.findGroup ("Front") == nullptr, "the old group name is gone");
         expect (patch.findGroup ("Stage") != nullptr, "the new group exists");
         expect (patch.getGroupNames().size() == 1, "rename keeps one group");
+
+        expect (! patch.renameGroup ("Stage", "  "), "empty new names are rejected");
+        expect (patch.findGroup ("Stage") != nullptr, "the group survives a rejected rename");
     }
 
     void testGroupOrder()

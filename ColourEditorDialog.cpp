@@ -31,6 +31,25 @@ ColourEditorDialog::ColourEditorDialog()
     hexLabel.setColour (juce::Label::textColourId, juce::Colours::white);
     rgbaLabel.setColour (juce::Label::textColourId, juce::Colours::white);
 
+    addChildComponent (nameLabel);
+    addChildComponent (nameEditor);
+    addChildComponent (backgroundLabel);
+    nameLabel.setFont (juce::FontOptions { 14.0f, juce::Font::bold });
+    nameLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    backgroundLabel.setFont (juce::FontOptions { 14.0f, juce::Font::bold });
+    backgroundLabel.setColour (juce::Label::textColourId,
+                               juce::Colours::white.withAlpha (0.85f));
+
+    nameEditor.setMultiLine (false);
+    nameEditor.setJustification (juce::Justification::centredLeft);
+    nameEditor.setColour (juce::TextEditor::backgroundColourId, juce::Colour (0xff2A0A0A));
+    nameEditor.setColour (juce::TextEditor::textColourId, juce::Colours::white);
+    nameEditor.setColour (juce::TextEditor::outlineColourId,
+                          juce::Colours::white.withAlpha (0.2f));
+    nameEditor.setFont (juce::FontOptions { 15.0f });
+    nameEditor.onTextChange = [this] { updateGroupNameFeedback(); };
+    nameEditor.onReturnKey = [this] { accept(); };
+
     configureColourEditor (hexEditor, 8);
     configureColourEditor (redEditor, 3);
     configureColourEditor (greenEditor, 3);
@@ -77,7 +96,8 @@ ColourEditorDialog::ColourEditorDialog()
     addChildComponent (liveMixButton);
     liveMixButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
     liveMixButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff960019));
-    liveMixButton.setTooltip ("Follow the current channel levels instead of the manual colour");
+    liveMixButton.setTooltip ("Background follows the channel levels (solo/mute "
+                              "included); off uses the colour above.");
 
     resetButton.onClick = [this]
     {
@@ -106,9 +126,16 @@ void ColourEditorDialog::open (const juce::String& headingText,
     onGroupAccept = nullptr;
     groupMode = false;
     liveMixButton.setVisible (false);
+    nameLabel.setVisible (false);
+    nameEditor.setVisible (false);
+    backgroundLabel.setVisible (false);
+    okButton.setEnabled (true);
+    okButton.setAlpha (1.0f);
+    okButton.setTooltip ("Apply this colour and close");
 
     selector.setCurrentColour (initialColour, juce::dontSendNotification);
     updateFieldsFromColour();
+    setSize (380, 430);
     resized();
     setVisible (true);
     toFront (true);
@@ -116,9 +143,11 @@ void ColourEditorDialog::open (const juce::String& headingText,
 }
 
 void ColourEditorDialog::openGroup (const juce::String& headingText,
+                                    const juce::String& groupName,
                                     juce::Colour initialColour,
                                     juce::Colour fallbackColour,
                                     bool liveMix,
+                                    const juce::StringArray& otherNames,
                                     GroupAcceptCallback callback)
 {
     heading = headingText;
@@ -126,11 +155,19 @@ void ColourEditorDialog::openGroup (const juce::String& headingText,
     onAccept = nullptr;
     onGroupAccept = std::move (callback);
     groupMode = true;
+    otherGroupNames = otherNames;
     liveMixButton.setToggleState (liveMix, juce::dontSendNotification);
     liveMixButton.setVisible (true);
+    nameLabel.setVisible (true);
+    nameEditor.setVisible (true);
+    backgroundLabel.setVisible (true);
+    nameEditor.setText (groupName, false);
+    updateGroupNameFeedback();
+    okButton.setTooltip ("Apply the group name and colour and close");
 
     selector.setCurrentColour (initialColour, juce::dontSendNotification);
     updateFieldsFromColour();
+    setSize (380, 460);
     resized();
     setVisible (true);
     toFront (true);
@@ -156,8 +193,23 @@ void ColourEditorDialog::resized()
     auto area = getLocalBounds().reduced (14);
     area.removeFromTop (30);
 
-    selector.setBounds (area.removeFromTop (groupMode ? 196 : 238));
-    area.removeFromTop (10);
+    if (groupMode)
+    {
+        auto nameRow = area.removeFromTop (28);
+        nameLabel.setBounds (nameRow.removeFromLeft (52));
+        nameEditor.setBounds (nameRow);
+        area.removeFromTop (8);
+
+        backgroundLabel.setBounds (area.removeFromTop (20));
+        area.removeFromTop (6);
+        selector.setBounds (area.removeFromTop (190));
+        area.removeFromTop (10);
+    }
+    else
+    {
+        selector.setBounds (area.removeFromTop (238));
+        area.removeFromTop (10);
+    }
 
     auto hexRow = area.removeFromTop (28);
     hexLabel.setBounds (hexRow.removeFromLeft (44));
@@ -242,20 +294,54 @@ void ColourEditorDialog::applyRgbaFields()
 
 void ColourEditorDialog::accept()
 {
+    if (groupMode && ! isGroupNameValid())
+        return;
+
     const auto colour = selector.getCurrentColour();
     const auto liveMix = liveMixButton.getToggleState();
+    const auto name = nameEditor.getText().trim();
     setVisible (false);
 
     if (groupMode)
     {
         if (onGroupAccept != nullptr)
-            onGroupAccept (colour, liveMix);
+            onGroupAccept (name, colour, liveMix);
 
         return;
     }
 
     if (onAccept != nullptr)
         onAccept (colour);
+}
+
+bool ColourEditorDialog::isGroupNameValid() const
+{
+    const auto name = nameEditor.getText().trim();
+    return name.isNotEmpty() && ! otherGroupNames.contains (name);
+}
+
+void ColourEditorDialog::updateGroupNameFeedback()
+{
+    if (! groupMode)
+        return;
+
+    const auto name = nameEditor.getText().trim();
+    const auto valid = isGroupNameValid();
+
+    nameEditor.setColour (juce::TextEditor::outlineColourId,
+                          valid ? juce::Colours::white.withAlpha (0.2f)
+                                : juce::Colour (0xff960019));
+    nameEditor.repaint();
+
+    if (name.isEmpty())
+        nameEditor.setTooltip ("Enter a group name");
+    else if (! valid)
+        nameEditor.setTooltip ("A group with this name already exists");
+    else
+        nameEditor.setTooltip ({});
+
+    okButton.setEnabled (valid);
+    okButton.setAlpha (valid ? 1.0f : 0.4f);
 }
 
 void ColourEditorDialog::updateEditorColours()
