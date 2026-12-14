@@ -59,7 +59,7 @@ private:
     void timerCallback() override;
     void applyGroupState();
     void updateChildrenColours();
-    juce::Colour computeLiveBodyColour() const;
+    juce::Colour computeLiveBodyColour (const DmxMixState& mixState) const;
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;

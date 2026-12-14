@@ -133,12 +133,13 @@ void FixtureBox::applyGroupState()
         groupColour = juce::Colour (0xff351010);
     }
 
-    bodyColour = liveBackground ? computeLiveBodyColour() : groupColour;
+    bodyColour = liveBackground ? computeLiveBodyColour (processor.getMixState())
+                                : groupColour;
     textColour = ColourUtils::readableTextColour (groupColour.withAlpha (1.0f));
     updateChildrenColours();
 }
 
-juce::Colour FixtureBox::computeLiveBodyColour() const
+juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) const
 {
     if (strips.empty())
         return juce::Colours::black;
@@ -146,6 +147,8 @@ juce::Colour FixtureBox::computeLiveBodyColour() const
     // Add the channel colours like light (DMX mix) for the hue, then scale by
     // the average level across the whole fixture. That keeps RGB at 100 % white
     // but makes a partly lit bar (for example one of seven segments) darker.
+    // Solo/mute apply exactly as they do to the DMX output, so muted channels
+    // and channels excluded by a solo count as dark.
     float red = 0.0f;
     float green = 0.0f;
     float blue = 0.0f;
@@ -153,7 +156,14 @@ juce::Colour FixtureBox::computeLiveBodyColour() const
 
     for (const auto& strip : strips)
     {
-        const auto level = juce::jlimit (0.0f, 1.0f, strip->getLevel01());
+        const auto channelIndex = strip->getChannel() - 1;
+        const auto audible = channelIndex >= 0
+                             && channelIndex < DmxMixState::numChannels
+                             && isChannelAudible (mixState,
+                                                  static_cast<size_t> (channelIndex));
+        const auto level = audible
+                             ? juce::jlimit (0.0f, 1.0f, strip->getLevel01())
+                             : 0.0f;
         const auto colour = strip->getSignalColour();
 
         red += colour.getFloatRed() * level;
@@ -188,7 +198,7 @@ void FixtureBox::timerCallback()
     if (! liveBackground)
         return;
 
-    const auto nextBody = computeLiveBodyColour();
+    const auto nextBody = computeLiveBodyColour (processor.getMixState());
 
     if (nextBody == bodyColour)
         return;

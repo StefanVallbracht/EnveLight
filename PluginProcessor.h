@@ -57,6 +57,9 @@ public:
     bool isChannelSolo (int channel) const noexcept;
     bool isChannelMute (int channel) const noexcept;
 
+    // Effective solo/mute state, e.g. for the live group background.
+    DmxMixState getMixState() const noexcept { return resolveDmxMixState (mixControls); }
+
     juce::ChangeBroadcaster& getPatchBroadcaster() noexcept { return patchBroadcaster; }
 
     // UI state. Only touched on the message thread.

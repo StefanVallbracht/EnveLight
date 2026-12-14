@@ -27,18 +27,25 @@ inline bool isGroupToggleOn (const std::array<std::atomic<float>*, DmxMixControl
     return parameter != nullptr && parameter->load() >= 0.5f;
 }
 
+// Resolved solo/mute state for the whole universe. Shared by the DMX output
+// and the live group preview so both agree on what is audible.
+struct DmxMixState
+{
+    static constexpr int numChannels = DmxMixControls::numChannels;
+
+    std::array<bool, numChannels> solo {};
+    std::array<bool, numChannels> mute {};
+    bool anySolo = false;
+};
+
 // Effective solo/mute: a channel is soloed/muted when either its channel flag
 // or its group flag is set. If any effective solo exists, only solos pass and
 // mute always wins.
-inline void mixDmxChannels (const std::array<std::atomic<float>*, DmxMixControls::numChannels>& levels,
-                            const DmxMixControls& controls,
-                            std::array<juce::uint8, DmxMixControls::numChannels + 1>& destination)
+inline DmxMixState resolveDmxMixState (const DmxMixControls& controls) noexcept
 {
-    std::array<bool, DmxMixControls::numChannels> solo {};
-    std::array<bool, DmxMixControls::numChannels> mute {};
-    bool anySolo = false;
+    DmxMixState state;
 
-    for (size_t index = 0; index < solo.size(); ++index)
+    for (size_t index = 0; index < state.solo.size(); ++index)
     {
         bool channelSoloState = false;
         bool channelMuteState = false;
@@ -67,20 +74,35 @@ inline void mixDmxChannels (const std::array<std::atomic<float>*, DmxMixControls
             }
         }
 
-        solo[index] = channelSoloState;
-        mute[index] = channelMuteState;
-        anySolo = anySolo || channelSoloState;
+        state.solo[index] = channelSoloState;
+        state.mute[index] = channelMuteState;
+        state.anySolo = state.anySolo || channelSoloState;
     }
 
-    for (size_t index = 0; index < solo.size(); ++index)
+    return state;
+}
+
+// zeroBasedChannel must be within [0, numChannels).
+inline bool isChannelAudible (const DmxMixState& state, size_t zeroBasedChannel) noexcept
+{
+    return ! state.mute[zeroBasedChannel]
+           && (! state.anySolo || state.solo[zeroBasedChannel]);
+}
+
+inline void mixDmxChannels (const std::array<std::atomic<float>*, DmxMixControls::numChannels>& levels,
+                            const DmxMixControls& controls,
+                            std::array<juce::uint8, DmxMixControls::numChannels + 1>& destination)
+{
+    const auto state = resolveDmxMixState (controls);
+
+    for (size_t index = 0; index < state.solo.size(); ++index)
     {
         float value = 0.0f;
 
         if (const auto* parameter = levels[index])
             value = parameter->load();
 
-        const bool audible = ! mute[index] && (! anySolo || solo[index]);
-        const auto dmxValue = audible
+        const auto dmxValue = isChannelAudible (state, index)
                                 ? static_cast<juce::uint8> (juce::jlimit (0.0f, 255.0f,
                                                                           std::round (value)))
                                 : static_cast<juce::uint8> (0);

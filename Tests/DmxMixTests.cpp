@@ -49,6 +49,11 @@ namespace
             mixDmxChannels (levels, controls, destination);
         }
 
+        DmxMixState state() const
+        {
+            return resolveDmxMixState (controls);
+        }
+
         std::array<std::atomic<float>, DmxMixControls::numChannels> levelStorage;
         std::array<std::atomic<float>*, DmxMixControls::numChannels> levels;
         std::array<std::atomic<bool>, DmxMixControls::numChannels> channelSolo;
@@ -129,6 +134,53 @@ namespace
         expect (mix.destination[1] == 128, "DMX values are rounded");
         expect (mix.destination[2] == 254, "DMX values are clamped to a byte");
     }
+
+    void testMixState()
+    {
+        MixFixture mix;
+        mix.channelMute[2].store (true);
+        mix.groupSlot[5].store (3);
+        mix.groupSoloStorage[2].store (1.0f);
+        mix.channelSolo[9].store (true);
+
+        const auto state = mix.state();
+
+        expect (state.anySolo, "the state reports an active solo");
+        expect (! isChannelAudible (state, 2), "muted channels are not audible");
+        expect (isChannelAudible (state, 5), "channels in a soloed group are audible");
+        expect (! isChannelAudible (state, 0), "channels outside every solo are not audible");
+        expect (isChannelAudible (state, 9), "soloed channels are audible");
+    }
+
+    void testMuteBeatsSoloInState()
+    {
+        MixFixture mix;
+        mix.groupSlot[7].store (1);
+        mix.groupMuteStorage[0].store (1.0f);
+        mix.channelSolo[7].store (true);
+
+        const auto state = mix.state();
+
+        expect (state.anySolo, "the channel solo still counts as a solo");
+        expect (! isChannelAudible (state, 7), "group mute beats the channel solo");
+    }
+
+    void testStateMatchesOutput()
+    {
+        MixFixture mix;
+        mix.channelMute[1].store (true);
+        mix.channelSolo[3].store (true);
+        mix.groupSlot[7].store (1);
+        mix.groupMuteStorage[0].store (1.0f);
+        mix.run();
+
+        const auto state = mix.state();
+
+        for (size_t index = 0; index < state.solo.size(); ++index)
+            expect ((mix.destination[index + 1] != 0) == isChannelAudible (state, index),
+                    "audibility matches the output at channel "
+                        + juce::String (static_cast<int> (index) + 1));
+    }
 }
 
 int main()
@@ -139,6 +191,9 @@ int main()
     testGroupSolo();
     testMuteBeatsSolo();
     testRounding();
+    testMixState();
+    testMuteBeatsSoloInState();
+    testStateMatchesOutput();
 
     if (failures != 0)
     {
