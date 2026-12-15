@@ -160,6 +160,15 @@ void EnveLightAudioProcessor::resetGroupMixStates()
     }
 }
 
+void EnveLightAudioProcessor::resetChannelLevels()
+{
+    for (int channel = 1; channel <= UsbDmxPro::dmxChannels; ++channel)
+    {
+        if (auto* param = parameters.getParameter (juce::String (channel)))
+            param->setValueNotifyingHost (param->convertTo0to1 (0.0f));
+    }
+}
+
 void EnveLightAudioProcessor::refreshGroupMapping()
 {
     for (auto& slot : channelGroupSlot)

@@ -495,6 +495,7 @@ void EnveLightAudioProcessorEditor::deleteAllPatches()
 
             safeThis->processor.getPatch().clearAll();
             safeThis->processor.resetGroupMixStates();
+            safeThis->processor.resetChannelLevels();
             safeThis->patchEditor.setChannel (safeThis->lastPatchChannel);
             safeThis->processor.patchChanged();
         });

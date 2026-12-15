@@ -59,6 +59,9 @@ public:
     // Resets all group solo/mute host parameters to off.
     void resetGroupMixStates();
 
+    // Resets all channel level parameters to 0.
+    void resetChannelLevels();
+
     void setChannelSolo (int channel, bool state);
     void setChannelMute (int channel, bool state);
     bool isChannelSolo (int channel) const noexcept;
