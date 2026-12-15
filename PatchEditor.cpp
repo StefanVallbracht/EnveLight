@@ -394,6 +394,19 @@ void PatchEditor::loadFields()
     updateRangeFeedback();
 }
 
+void PatchEditor::mouseDown (const juce::MouseEvent& event)
+{
+    // Drag the overlay by its header, but let the nav buttons handle clicks.
+    if (event.y < 34 && ! previousButton.getBounds().contains (event.position.toInt())
+        && ! nextButton.getBounds().contains (event.position.toInt()))
+        dragger.startDraggingComponent (this, event);
+}
+
+void PatchEditor::mouseDrag (const juce::MouseEvent& event)
+{
+    dragger.dragComponent (this, event, &constrainer);
+}
+
 std::vector<int> PatchEditor::getTargetChannels() const
 {
     return PatchData::parseChannelList (channelsEditor.getText());

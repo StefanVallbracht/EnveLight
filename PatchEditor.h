@@ -40,6 +40,8 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& event) override;
+    void mouseDrag (const juce::MouseEvent& event) override;
 
 private:
     void buttonClicked (juce::Button* button) override;
@@ -82,6 +84,9 @@ private:
     juce::String colourHex;
     juce::String loadedGroup;
     bool updatingFields = false;
+
+    juce::ComponentDragger dragger;
+    juce::ComponentBoundsConstrainer constrainer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchEditor)
 };

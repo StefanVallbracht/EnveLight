@@ -221,6 +221,18 @@ void ColourEditorDialog::paint (juce::Graphics& g)
                       juce::Justification::centredLeft, 1);
 }
 
+void ColourEditorDialog::mouseDown (const juce::MouseEvent& event)
+{
+    // Drag the overlay by its header.
+    if (event.y < 34)
+        dragger.startDraggingComponent (this, event);
+}
+
+void ColourEditorDialog::mouseDrag (const juce::MouseEvent& event)
+{
+    dragger.dragComponent (this, event, &constrainer);
+}
+
 void ColourEditorDialog::resized()
 {
     auto area = getLocalBounds().reduced (14);

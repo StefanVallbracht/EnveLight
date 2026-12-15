@@ -264,19 +264,25 @@ void EnveLightAudioProcessorEditor::resized()
     viewport.setBounds (area.reduced (12, 4));
     canvas.setAvailableWidth (viewport.getMaximumVisibleWidth());
 
-    const auto centreX = [this] (const juce::Component& component)
+    const auto placeOverlay = [this] (juce::Component& component)
     {
-        return (getWidth() - component.getWidth()) / 2;
-    };
-    const auto centreY = [this] (const juce::Component& component)
-    {
-        return (getHeight() - component.getHeight()) / 2;
+        auto bounds = component.getBounds();
+
+        // Centre on first placement; afterwards keep the user's position but
+        // clamp it so the overlay stays reachable after a window resize.
+        if (bounds.getX() == 0 && bounds.getY() == 0)
+            bounds.setPosition ((getWidth() - bounds.getWidth()) / 2,
+                                (getHeight() - bounds.getHeight()) / 2);
+
+        const auto maxX = juce::jmax (0, getWidth() - bounds.getWidth());
+        const auto maxY = juce::jmax (0, getHeight() - bounds.getHeight());
+        bounds.setPosition (juce::jlimit (0, maxX, bounds.getX()),
+                            juce::jlimit (0, maxY, bounds.getY()));
+        component.setBounds (bounds);
     };
 
-    patchEditor.setBounds (centreX (patchEditor), centreY (patchEditor),
-                           patchEditor.getWidth(), patchEditor.getHeight());
-    colourDialog.setBounds (centreX (colourDialog), centreY (colourDialog),
-                            colourDialog.getWidth(), colourDialog.getHeight());
+    placeOverlay (patchEditor);
+    placeOverlay (colourDialog);
 }
 
 void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -434,9 +440,12 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
                                 safeThis->processor.patchChanged();
                             });
 
-    colourDialog.setBounds ((getWidth() - colourDialog.getWidth()) / 2,
-                            (getHeight() - colourDialog.getHeight()) / 2,
-                            colourDialog.getWidth(), colourDialog.getHeight());
+    // Keep the user's position, but centre a brand-new/stray dialog.
+    auto bounds = colourDialog.getBounds();
+    if (bounds.getX() <= 0 && bounds.getY() <= 0)
+        bounds.setPosition ((getWidth() - bounds.getWidth()) / 2,
+                            (getHeight() - bounds.getHeight()) / 2);
+    colourDialog.setBounds (bounds);
     colourDialog.toFront (true);
 }
 
@@ -445,9 +454,12 @@ void EnveLightAudioProcessorEditor::showColourDialog (
         std::function<void (juce::Colour)> onAccept)
 {
     colourDialog.open (heading, initial, fallback, std::move (onAccept));
-    colourDialog.setBounds ((getWidth() - colourDialog.getWidth()) / 2,
-                            (getHeight() - colourDialog.getHeight()) / 2,
-                            colourDialog.getWidth(), colourDialog.getHeight());
+
+    auto bounds = colourDialog.getBounds();
+    if (bounds.getX() <= 0 && bounds.getY() <= 0)
+        bounds.setPosition ((getWidth() - bounds.getWidth()) / 2,
+                            (getHeight() - bounds.getHeight()) / 2);
+    colourDialog.setBounds (bounds);
     colourDialog.toFront (true);
 }
 

@@ -39,6 +39,8 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent& event) override;
+    void mouseDrag (const juce::MouseEvent& event) override;
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
@@ -83,6 +85,9 @@ private:
 
     juce::ToggleButton liveMixButton { "Live colour mix (follows channel levels)" };
     juce::StringArray otherGroupNames;
+
+    juce::ComponentDragger dragger;
+    juce::ComponentBoundsConstrainer constrainer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ColourEditorDialog)
 };
