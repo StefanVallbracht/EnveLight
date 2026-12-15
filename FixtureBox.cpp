@@ -149,15 +149,17 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
     if (strips.empty())
         return juce::Colours::black;
 
-    // Add the channel colours like light (DMX mix) for the hue, then scale by
-    // the average level across the whole fixture. That keeps RGB at 100 % white
-    // but makes a partly lit bar (for example one of seven segments) darker.
+    // Add the channel colours like light (DMX mix), then scale against the
+    // fixture's full capacity. A fully lit single red channel stays full red,
+    // fully lit RGB becomes white, and one of seven white segments becomes 1/7.
     // Solo/mute apply exactly as they do to the DMX output, so muted channels
     // and channels excluded by a solo count as dark.
     float red = 0.0f;
     float green = 0.0f;
     float blue = 0.0f;
-    float levelSum = 0.0f;
+    float maxRed = 0.0f;
+    float maxGreen = 0.0f;
+    float maxBlue = 0.0f;
 
     for (const auto& strip : strips)
     {
@@ -174,17 +176,18 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
         red += colour.getFloatRed() * level;
         green += colour.getFloatGreen() * level;
         blue += colour.getFloatBlue() * level;
-        levelSum += level;
+
+        maxRed += colour.getFloatRed();
+        maxGreen += colour.getFloatGreen();
+        maxBlue += colour.getFloatBlue();
     }
 
-    const auto peak = juce::jmax (red, juce::jmax (green, blue));
+    const auto capacity = juce::jmax (maxRed, juce::jmax (maxGreen, maxBlue));
 
-    if (peak <= 0.0f)
+    if (capacity <= 0.0f)
         return juce::Colours::black;
 
-    const auto brightness = juce::jlimit (0.0f, 1.0f,
-                                          levelSum / static_cast<float> (strips.size()));
-    const auto scale = brightness / peak;
+    const auto scale = 1.0f / capacity;
 
     return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red * scale),
                                         juce::jlimit (0.0f, 1.0f, green * scale),
