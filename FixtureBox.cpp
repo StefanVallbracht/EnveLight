@@ -77,7 +77,10 @@ int FixtureBox::widthForColumns (int columns)
 {
     const auto content = boxPadding * 2 + columns * stripWidth
                        + (columns - 1) * stripGap;
-    return juce::jmax (170, content);
+    // Keep room for the header (name + S/M). 1-channel groups still get a bit
+    // more space so the name stays readable.
+    constexpr int headerMin = 120;
+    return juce::jmax (content, headerMin);
 }
 
 int FixtureBox::heightForChannels (int count, int columns)
@@ -93,6 +96,8 @@ void FixtureBox::layoutStrips (int columns)
 {
     const auto safeColumns = juce::jmax (1, columns);
     const auto bodyTop = headerHeight + boxPadding;
+    const auto blockWidth = safeColumns * stripWidth + (safeColumns - 1) * stripGap;
+    const auto startX = juce::jmax (boxPadding, (getWidth() - blockWidth) / 2);
 
     int index = 0;
 
@@ -101,7 +106,7 @@ void FixtureBox::layoutStrips (int columns)
         const auto column = index % safeColumns;
         const auto row = index / safeColumns;
 
-        strip->setBounds (boxPadding + column * (stripWidth + stripGap),
+        strip->setBounds (startX + column * (stripWidth + stripGap),
                           bodyTop + row * (stripHeight + stripGap),
                           stripWidth, stripHeight);
         ++index;
