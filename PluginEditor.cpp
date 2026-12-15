@@ -56,11 +56,11 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     canvas.onOpenPatch = [this] (int channel) { openPatchEditor (channel); };
     canvas.onEditGroupColour = [this] (const juce::String& name) { editGroupColour (name); };
 
-    for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
+    for (auto* button : { &patchButton, &hideUnpatchedButton, &patchesButton,
                           &connectButton, &blackoutButton })
         addAndMakeVisible (button);
 
-    for (auto* button : { &patchButton, &hideUnpatchedButton, &exportButton, &importButton,
+    for (auto* button : { &patchButton, &hideUnpatchedButton, &patchesButton,
                           &connectButton })
     {
         button->setColour (juce::TextButton::buttonColourId, gp.buttonOffColour);
@@ -69,12 +69,8 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
         button->setColour (juce::TextButton::textColourOnId, gp.buttonTextOnColour);
     }
 
-    exportButton.setButtonText ("Export Patch Settings");
-    importButton.setButtonText ("Import Patch Settings");
-
     patchButton.setTooltip ("Show or hide the patch editor");
-    exportButton.setTooltip ("Save all patch settings to a JSON file");
-    importButton.setTooltip ("Load patch settings from a JSON file");
+    patchesButton.setTooltip ("Import, export, or delete all patch settings");
 
     hideUnpatchedButton.setClickingTogglesState (true);
     hideUnpatchedButton.setTooltip ("Hide channels with no patch details");
@@ -91,8 +87,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
         canvas.setHideUnpatched (hideUnpatchedButton.getToggleState());
         patchEditor.refreshNavigation();
     };
-    exportButton.onClick = [this] { exportJson(); };
-    importButton.onClick = [this] { importJson(); };
+    patchesButton.onClick = [this] { showPatchMenu(); };
     connectButton.onClick = [this]
     {
         auto& usb = processor.getUsbDmxPro();
@@ -235,11 +230,9 @@ void EnveLightAudioProcessorEditor::resized()
         // Compact fallback: console full width, connect button underneath.
         bar.removeFromLeft (12);
 
-        auto right = bar.removeFromRight (176);
-        right = right.withSizeKeepingCentre (176, juce::jmin (right.getHeight(), 62));
-        importButton.setBounds (right.removeFromTop (28));
-        right.removeFromTop (6);
-        exportButton.setBounds (right.removeFromTop (28));
+        auto right = bar.removeFromRight (128);
+        right = right.withSizeKeepingCentre (128, juce::jmin (right.getHeight(), 28));
+        patchesButton.setBounds (right.removeFromTop (28));
 
         bar.removeFromRight (12);
         consoleArea = bar.removeFromTop (50);
@@ -251,15 +244,13 @@ void EnveLightAudioProcessorEditor::resized()
     }
     else
     {
-        // Wide: console next to a bottom-aligned connect button, import/export
+        // Wide: console next to a bottom-aligned connect button, patch actions
         // in a column on the far right.
         bar.removeFromLeft (24);
 
-        auto right = bar.removeFromRight (176);
-        right = right.withSizeKeepingCentre (176, 62);
-        importButton.setBounds (right.removeFromTop (28));
-        right.removeFromTop (6);
-        exportButton.setBounds (right.removeFromTop (28));
+        auto right = bar.removeFromRight (128);
+        right = right.withSizeKeepingCentre (128, 28);
+        patchesButton.setBounds (right.removeFromTop (28));
 
         bar.removeFromRight (24);
 
@@ -458,6 +449,55 @@ void EnveLightAudioProcessorEditor::showColourDialog (
                             (getHeight() - colourDialog.getHeight()) / 2,
                             colourDialog.getWidth(), colourDialog.getHeight());
     colourDialog.toFront (true);
+}
+
+void EnveLightAudioProcessorEditor::showPatchMenu()
+{
+    juce::PopupMenu menu;
+    menu.addItem (1, "Import patch settings...");
+    menu.addItem (2, "Export patch settings...");
+    menu.addSeparator();
+    menu.addItem (3, "Delete all patches...");
+
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&patchesButton),
+        [safeThis] (int result)
+        {
+            if (safeThis == nullptr || result == 0)
+                return;
+
+            if (result == 1)
+                safeThis->importJson();
+            else if (result == 2)
+                safeThis->exportJson();
+            else if (result == 3)
+                safeThis->deleteAllPatches();
+        });
+}
+
+void EnveLightAudioProcessorEditor::deleteAllPatches()
+{
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
+
+    juce::AlertWindow::showAsync (
+        juce::MessageBoxOptions()
+            .withIconType (juce::MessageBoxIconType::WarningIcon)
+            .withTitle ("Delete all patch settings?")
+            .withMessage ("This removes all channel and group patch data and cannot be undone.")
+            .withButton ("Delete", 1)
+            .withButton ("Cancel", 0)
+            .withAssociatedComponent (safeThis.getComponent()),
+        [safeThis] (int result)
+        {
+            if (safeThis == nullptr || result != 1)
+                return;
+
+            safeThis->processor.getPatch().clearAll();
+            safeThis->processor.resetGroupMixStates();
+            safeThis->patchEditor.setChannel (safeThis->lastPatchChannel);
+            safeThis->processor.patchChanged();
+        });
 }
 
 void EnveLightAudioProcessorEditor::exportJson()

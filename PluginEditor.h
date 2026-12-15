@@ -36,8 +36,10 @@ private:
                            juce::Colour initial,
                            juce::Colour fallback,
                            std::function<void (juce::Colour)> onAccept);
+    void showPatchMenu();
     void exportJson();
     void importJson();
+    void deleteAllPatches();
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
@@ -51,8 +53,7 @@ private:
 
     juce::TextButton patchButton { "Patch" };
     juce::TextButton hideUnpatchedButton { "Hide unpatched" };
-    juce::TextButton exportButton { "Export Patch Settings" };
-    juce::TextButton importButton { "Import Patch Settings" };
+    juce::TextButton patchesButton { "Patches" };
     juce::TextButton connectButton { "Connect" };
     juce::TextButton blackoutButton { "Blackout" };
 

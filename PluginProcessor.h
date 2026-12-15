@@ -56,6 +56,9 @@ public:
     // Must be called on the message thread before patchChanged().
     void shiftGroupStatesAfterRemoval (int removedIndex);
 
+    // Resets all group solo/mute host parameters to off.
+    void resetGroupMixStates();
+
     void setChannelSolo (int channel, bool state);
     void setChannelMute (int channel, bool state);
     bool isChannelSolo (int channel) const noexcept;

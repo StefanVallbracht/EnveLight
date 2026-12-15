@@ -146,6 +146,20 @@ void EnveLightAudioProcessor::shiftGroupStatesAfterRemoval (int removedIndex)
     }
 }
 
+void EnveLightAudioProcessor::resetGroupMixStates()
+{
+    for (int slot = 1; slot <= numGroups; ++slot)
+    {
+        for (const bool solo : { true, false })
+        {
+            const auto paramId = "g" + juce::String (slot) + (solo ? "s" : "m");
+
+            if (auto* param = parameters.getParameter (paramId))
+                param->setValueNotifyingHost (0.0f);
+        }
+    }
+}
+
 void EnveLightAudioProcessor::refreshGroupMapping()
 {
     for (auto& slot : channelGroupSlot)
