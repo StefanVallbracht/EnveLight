@@ -119,14 +119,31 @@ void ChannelStrip::paint (juce::Graphics& g)
                                                : "Ch " + juce::String (channel);
     g.drawFittedText (label, titleArea.reduced (2, 0),
                       juce::Justification::centred, 2);
+}
 
-    // Frame around the brightness bar, in the same colour as the title.
-    if (slider.getWidth() > 0 && slider.getHeight() > 0)
+void ChannelStrip::paintOverChildren (juce::Graphics& g)
+{
+    if (slider.getWidth() <= 0 || slider.getHeight() <= 0)
+        return;
+
+    const auto bar = slider.getBounds().toFloat();
+
+    // 4 evenly spaced guide lines across the bar (20/40/60/80 %). Drawn over
+    // the slider so they remain visible in both the dark and filled areas.
+    g.setColour (juce::Colour (0xff3a3a3a));
+    for (int i = 1; i <= 4; ++i)
     {
-        const auto frame = slider.getBounds().toFloat().expanded (1.0f);
-        g.setColour (titleColour.withAlpha (0.75f));
-        g.drawRoundedRectangle (frame, 3.0f, 1.0f);
+        const auto y = bar.getY() + bar.getHeight() * (float) i / 5.0f;
+        g.fillRect (bar.getX(), y, bar.getWidth(), 1.0f);
     }
+
+    // Frame around the brightness bar: black outer line, coloured inner line.
+    // One pixel thicker than before so the control stands out in the group mix.
+    g.setColour (titleColour.withAlpha (0.75f));
+    g.drawRoundedRectangle (bar.expanded (1.0f), 3.0f, 2.0f);
+
+    g.setColour (juce::Colours::black);
+    g.drawRoundedRectangle (bar.expanded (3.0f), 4.0f, 2.0f);
 }
 
 void ChannelStrip::resized()
@@ -141,8 +158,9 @@ void ChannelStrip::resized()
     buttonRow.removeFromLeft (3);
     muteButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
 
+    // Leave room for the 2 px coloured + 2 px black frame drawn around the bar.
     area.removeFromTop (4);
-    slider.setBounds (area.reduced (2, 1));
+    slider.setBounds (area.reduced (4, 3));
 }
 
 void ChannelStrip::mouseDown (const juce::MouseEvent& event)
