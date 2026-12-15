@@ -25,11 +25,11 @@ ColourEditorDialog::ColourEditorDialog()
     addAndMakeVisible (selector);
 
     addAndMakeVisible (hexLabel);
-    addAndMakeVisible (rgbaLabel);
+    addAndMakeVisible (rgbLabel);
     hexLabel.setFont (juce::FontOptions { 14.0f, juce::Font::bold });
-    rgbaLabel.setFont (juce::FontOptions { 14.0f, juce::Font::bold });
+    rgbLabel.setFont (juce::FontOptions { 14.0f, juce::Font::bold });
     hexLabel.setColour (juce::Label::textColourId, juce::Colours::white);
-    rgbaLabel.setColour (juce::Label::textColourId, juce::Colours::white);
+    rgbLabel.setColour (juce::Label::textColourId, juce::Colours::white);
 
     addChildComponent (nameLabel);
     addChildComponent (nameEditor);
@@ -50,27 +50,25 @@ ColourEditorDialog::ColourEditorDialog()
     nameEditor.onTextChange = [this] { updateGroupNameFeedback(); };
     nameEditor.onReturnKey = [this] { accept(); };
 
-    configureColourEditor (hexEditor, 8);
+    configureColourEditor (hexEditor, 6);
     configureColourEditor (redEditor, 3);
     configureColourEditor (greenEditor, 3);
     configureColourEditor (blueEditor, 3);
-    configureColourEditor (alphaEditor, 3);
 
     const auto enDash = juce::String::fromUTF8 ("\xe2\x80\x93");
-    hexEditor.setTooltip ("Hex colour, e.g. #FF0000 or #FF0000FF");
+    hexEditor.setTooltip ("Hex colour, e.g. #FF0000");
     redEditor.setTooltip ("Red (0" + enDash + "255)");
     greenEditor.setTooltip ("Green (0" + enDash + "255)");
     blueEditor.setTooltip ("Blue (0" + enDash + "255)");
-    alphaEditor.setTooltip ("Alpha (0" + enDash + "255)");
 
-    const std::array<juce::TextEditor*, 4> components { &redEditor, &greenEditor,
-                                                        &blueEditor, &alphaEditor };
+    const std::array<juce::TextEditor*, 3> components { &redEditor, &greenEditor,
+                                                        &blueEditor };
 
     for (auto* editor : components)
     {
         editor->setInputRestrictions (3, "0123456789");
         addAndMakeVisible (editor);
-        editor->onTextChange = [this] { applyRgbaFields(); };
+        editor->onTextChange = [this] { applyRgbFields(); };
     }
 
     hexEditor.onTextChange = [this] { applyHexField(); };
@@ -204,7 +202,7 @@ void ColourEditorDialog::paint (juce::Graphics& g)
                          .getUnion (selector.getBounds())
                          .getUnion (hexEditor.getBounds())
                          .getUnion (redEditor.getBounds())
-                         .getUnion (alphaEditor.getBounds())
+                         .getUnion (blueEditor.getBounds())
                          .getUnion (liveMixButton.getBounds())
                          .expanded (8, 6)
                          .toFloat();
@@ -260,19 +258,17 @@ void ColourEditorDialog::resized()
     hexLabel.setBounds (hexRow.removeFromLeft (44));
     hexEditor.setBounds (hexRow.removeFromLeft (120));
     hexRow.removeFromLeft (12);
-    rgbaLabel.setBounds (hexRow.removeFromLeft (52));
+    rgbLabel.setBounds (hexRow.removeFromLeft (52));
 
     area.removeFromTop (8);
 
-    auto rgbaRow = area.removeFromTop (28);
+    auto rgbRow = area.removeFromTop (28);
     constexpr int fieldWidth = 52;
-    redEditor.setBounds (rgbaRow.removeFromLeft (fieldWidth));
-    rgbaRow.removeFromLeft (6);
-    greenEditor.setBounds (rgbaRow.removeFromLeft (fieldWidth));
-    rgbaRow.removeFromLeft (6);
-    blueEditor.setBounds (rgbaRow.removeFromLeft (fieldWidth));
-    rgbaRow.removeFromLeft (6);
-    alphaEditor.setBounds (rgbaRow.removeFromLeft (fieldWidth));
+    redEditor.setBounds (rgbRow.removeFromLeft (fieldWidth));
+    rgbRow.removeFromLeft (6);
+    greenEditor.setBounds (rgbRow.removeFromLeft (fieldWidth));
+    rgbRow.removeFromLeft (6);
+    blueEditor.setBounds (rgbRow.removeFromLeft (fieldWidth));
 
     auto buttonRow = area.removeFromBottom (32);
 
@@ -316,7 +312,6 @@ void ColourEditorDialog::updateFieldsFromColour()
     redEditor.setText (juce::String (static_cast<int> (colour.getRed())), false);
     greenEditor.setText (juce::String (static_cast<int> (colour.getGreen())), false);
     blueEditor.setText (juce::String (static_cast<int> (colour.getBlue())), false);
-    alphaEditor.setText (juce::String (static_cast<int> (colour.getAlpha())), false);
 }
 
 void ColourEditorDialog::applyHexField()
@@ -332,7 +327,7 @@ void ColourEditorDialog::applyHexField()
     selector.setCurrentColour (ColourUtils::fromHex (normalised), juce::sendNotification);
 }
 
-void ColourEditorDialog::applyRgbaFields()
+void ColourEditorDialog::applyRgbFields()
 {
     if (updatingFields)
         return;
@@ -342,11 +337,10 @@ void ColourEditorDialog::applyRgbaFields()
         return juce::jlimit (0, 255, editor.getText().getIntValue());
     };
 
-    const auto colour = juce::Colour::fromRGBA (
+    const auto colour = juce::Colour::fromRGB (
         static_cast<juce::uint8> (parse (redEditor)),
         static_cast<juce::uint8> (parse (greenEditor)),
-        static_cast<juce::uint8> (parse (blueEditor)),
-        static_cast<juce::uint8> (parse (alphaEditor)));
+        static_cast<juce::uint8> (parse (blueEditor)));
 
     selector.setCurrentColour (colour, juce::sendNotification);
 }
@@ -405,6 +399,6 @@ void ColourEditorDialog::updateGroupNameFeedback()
 
 void ColourEditorDialog::updateEditorColours()
 {
-    for (auto* editor : { &hexEditor, &redEditor, &greenEditor, &blueEditor, &alphaEditor })
+    for (auto* editor : { &hexEditor, &redEditor, &greenEditor, &blueEditor })
         editor->setFont (juce::FontOptions { 15.0f });
 }

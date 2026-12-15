@@ -133,6 +133,42 @@ namespace
         expect (removable.removeGroup ("Missing") == -1, "removing a missing group fails");
     }
 
+    void testMasterDimmer()
+    {
+        PatchData patch;
+
+        auto first = makeInfo();
+        first.master = true;
+        patch.setChannel (1, first);
+
+        auto otherGroup = makeInfo();
+        otherGroup.group = "Back";
+        otherGroup.master = true;
+        patch.setChannel (3, otherGroup);
+
+        // The patch editor enforces one master per group when applying a
+        // channel; the data model stores whatever group/channel combination it
+        // is given so imports stay lossless.
+        expect (patch.getChannel (1).master, "the first channel is a master");
+        expect (patch.getChannel (3).master, "another group can have its own master");
+
+        auto masterOnly = PatchData::ChannelInfo();
+        masterOnly.master = true;
+        patch.setChannel (4, masterOnly);
+        expect (patch.getChannel (4).hasMetadata(), "master counts as patch metadata");
+        expect (! patch.getChannel (4).isEmpty(), "a master-only channel is not empty");
+
+        PatchData restored;
+        restored.fromValueTree (patch.toValueTree());
+        expect (restored.getChannel (1).master, "ValueTree keeps the master flag");
+        expect (restored.getChannel (3).master, "ValueTree keeps the second group's master");
+
+        PatchData imported;
+        expect (imported.fromJson (patch.toJson()), "master JSON is accepted");
+        expect (imported.getChannel (1).master, "JSON keeps the master flag");
+        expect (imported.getChannel (3).master, "JSON keeps the second group's master");
+    }
+
     void testGroupOrder()
     {
         PatchData patch;
@@ -452,6 +488,7 @@ int main()
     testDefaults();
     testSetAndClear();
     testGroupManagement();
+    testMasterDimmer();
     testGroupOrder();
     testPruneEmptyGroups();
     testValueTreeRoundTrip();

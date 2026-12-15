@@ -70,7 +70,7 @@ full-saturation 14-colour patch palette.
 
 The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
-**Import Patch Settings** / **Export Patch Settings** on the right. A single
+The **Patches** menu on the right. A single
 **Connect** button both connects and disconnects the DMX interface; it turns
 green and reads **Connected** while the device is open. If the interface is
 unplugged it is released after a few failed frames and reconnects automatically
@@ -99,8 +99,8 @@ released on disconnect.
   soloed channels receive output. Mute always wins over solo.
 - The **Hide unpatched** toggle hides every channel without any patch details
   (label, fixture, group, colour or notes), so grouped channels stay visible.
-- **Import Patch Settings** and **Export Patch Settings** sit above each other on
-  the right and exchange the whole patch.
+- The **Patches** button on the right opens a menu to import/export the whole
+  patch or delete all patch settings (including channel levels) after confirmation.
 
 Click a channel label (or the **Patch** button) to edit the metadata for a DMX
 channel:
@@ -110,6 +110,9 @@ channel:
 - fixture group, either typed or picked from the existing groups
 - title colour, shared by the title and the brightness bar (palette quick pick
   plus a full colour dialog)
+- **Master dimmer** for one channel per group: it is excluded from the live
+  colour mix and scales the group background brightness instead (only editable
+  for a single-channel selection)
 - free-form notes
 
 The patch dialog has **Clear** (empty the fields but keep the dialog open),
@@ -126,9 +129,10 @@ keeping its stored value in the colour button.
 The brightness bar is black at value 0 and blends towards the full channel
 colour at 255. The mouse wheel and touchpad do not change DMX levels.
 
-The colour dialog provides a colour field, a hex field (6 or 8 digits, alpha
-allowed) and RGBA inputs. Group text automatically switches between light and
-dark for the chosen background.
+The colour dialog provides a colour field, a hex field (6 digits) and RGB
+inputs. Existing 8-digit values still load, but the editor writes RGB only.
+Group text automatically switches between light and dark for the chosen
+background.
 
 Fields show placeholder text until you type. Patch data is stored in the plugin
 state (the same state that contains the DMX parameters), so it is saved and
@@ -147,6 +151,7 @@ restored with the DAW project.
       "fixture": "PAR 64",
       "group": "Front",
       "colour": "FF0000",
+      "master": true,
       "notes": ""
     }
   ],
@@ -163,7 +168,8 @@ restored with the DAW project.
 
 The format marker is `envelight-patch`; files with the old
 `garage-lights-patch` marker are rejected. Solo/mute state is never written to
-JSON.
+JSON. The optional `master` flag marks one channel per group as the brightness
+master for the live background mix.
 
 ## Host parameters and Ableton Live
 

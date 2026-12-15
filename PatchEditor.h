@@ -80,6 +80,7 @@ private:
     juce::TextButton clearButton { "Clear" };
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton applyButton { "Apply" };
+    juce::ToggleButton masterButton { "Master dimmer" };
 
     juce::String colourHex;
     juce::String loadedGroup;

@@ -19,8 +19,12 @@ public:
         juce::String label;
         juce::String fixture;
         juce::String group;
-        juce::String colour; // "" or RRGGBB / RRGGBBAA; drives the title and bar
+        juce::String colour; // "" or RRGGBB; drives the title and bar
         juce::String notes;
+
+        // Marks the single brightness master for the channel's group. It dims the
+        // live background but does not take part in the colour mix.
+        bool master = false;
 
         // Performance state. Stored in the plugin state, but never exported to
         // the patch JSON, because it describes the show, not the patch.
@@ -30,7 +34,7 @@ public:
         bool hasMetadata() const noexcept
         {
             return label.isNotEmpty() || fixture.isNotEmpty() || group.isNotEmpty()
-                || colour.isNotEmpty() || notes.isNotEmpty();
+                || colour.isNotEmpty() || notes.isNotEmpty() || master;
         }
 
         bool isEmpty() const noexcept

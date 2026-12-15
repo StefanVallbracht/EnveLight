@@ -30,10 +30,6 @@ namespace ColourUtils
                  + juce::String::toHexString (static_cast<int> (colour.getGreen())).paddedLeft ('0', 2)
                  + juce::String::toHexString (static_cast<int> (colour.getBlue())).paddedLeft ('0', 2);
 
-        if (colour.getAlpha() != 0xff)
-            hex += juce::String::toHexString (static_cast<int> (colour.getAlpha()))
-                        .paddedLeft ('0', 2);
-
         return hex.toUpperCase();
     }
 

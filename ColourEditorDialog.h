@@ -47,7 +47,7 @@ private:
 
     void updateFieldsFromColour();
     void applyHexField();
-    void applyRgbaFields();
+    void applyRgbFields();
     void accept();
     void updateEditorColours();
     bool isGroupNameValid() const;
@@ -61,8 +61,7 @@ private:
     bool groupMode = false;
     bool updatingFields = false;
 
-    juce::ColourSelector selector { juce::ColourSelector::showAlphaChannel
-                                  | juce::ColourSelector::showColourAtTop
+    juce::ColourSelector selector { juce::ColourSelector::showColourAtTop
                                   | juce::ColourSelector::showSliders
                                   | juce::ColourSelector::showColourspace };
 
@@ -72,11 +71,10 @@ private:
 
     juce::Label hexLabel { {}, "Hex" };
     juce::TextEditor hexEditor;
-    juce::Label rgbaLabel { {}, "RGBA" };
+    juce::Label rgbLabel { {}, "RGB" };
     juce::TextEditor redEditor;
     juce::TextEditor greenEditor;
     juce::TextEditor blueEditor;
-    juce::TextEditor alphaEditor;
 
     juce::TextButton resetButton { "Reset" };
     juce::TextButton deleteButton { "Delete" };

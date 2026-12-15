@@ -149,17 +149,20 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
     if (strips.empty())
         return juce::Colours::black;
 
-    // Add the channel colours like light (DMX mix), then scale against the
-    // fixture's full capacity. A fully lit single red channel stays full red,
+    // Add the colour-channel light additively (DMX mix), then scale against the
+    // fixture's colour capacity. A fully lit single red channel stays full red,
     // fully lit RGB becomes white, and one of seven white segments becomes 1/7.
-    // Solo/mute apply exactly as they do to the DMX output, so muted channels
-    // and channels excluded by a solo count as dark.
+    // A channel flagged as master dimmer is excluded from the colour mix and
+    // instead scales the overall brightness. Solo/mute apply exactly as they do
+    // to the DMX output, so inaudible channels count as dark.
     float red = 0.0f;
     float green = 0.0f;
     float blue = 0.0f;
     float maxRed = 0.0f;
     float maxGreen = 0.0f;
     float maxBlue = 0.0f;
+    float masterLevel = 1.0f;
+    bool hasMaster = false;
 
     for (const auto& strip : strips)
     {
@@ -173,6 +176,14 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
                              : 0.0f;
         const auto colour = strip->getSignalColour();
 
+        if (channelIndex >= 0
+            && processor.getPatch().getChannel (strip->getChannel()).master)
+        {
+            hasMaster = true;
+            masterLevel = level;
+            continue;
+        }
+
         red += colour.getFloatRed() * level;
         green += colour.getFloatGreen() * level;
         blue += colour.getFloatBlue() * level;
@@ -183,11 +194,12 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
     }
 
     const auto capacity = juce::jmax (maxRed, juce::jmax (maxGreen, maxBlue));
+    const auto dimmer = hasMaster ? masterLevel : 1.0f;
 
-    if (capacity <= 0.0f)
+    if (capacity <= 0.0f || dimmer <= 0.0f)
         return juce::Colours::black;
 
-    const auto scale = 1.0f / capacity;
+    const auto scale = dimmer / capacity;
 
     return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red * scale),
                                         juce::jlimit (0.0f, 1.0f, green * scale),

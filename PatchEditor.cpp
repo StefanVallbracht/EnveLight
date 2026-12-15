@@ -182,11 +182,16 @@ PatchEditor::PatchEditor (PatchData& patchData,
     addAndMakeVisible (notesEditor);
     addAndMakeVisible (colourBox);
     addAndMakeVisible (colourButton);
+    addAndMakeVisible (masterButton);
     addAndMakeVisible (clearButton);
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (applyButton);
     addAndMakeVisible (previousButton);
     addAndMakeVisible (nextButton);
+
+    masterButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
+    masterButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff960019));
+    masterButton.setTooltip ("Use this channel as the group's brightness master (scales the live background, not the colour mix). Only one master per group.");
 
     colourButton.setTooltip ("Choose the colour for the title and brightness bar");
     colourButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff960019));
@@ -212,7 +217,7 @@ PatchEditor::PatchEditor (PatchData& patchData,
     previousButton.addListener (this);
     nextButton.addListener (this);
 
-    setSize (440, 400);
+    setSize (440, 430);
     loadFields();
     updateNavigationButtons();
 }
@@ -315,6 +320,9 @@ void PatchEditor::resized()
     colourRow.removeFromLeft (8);
     colourBox.setBounds (colourRow);
 
+    auto masterRow = area.removeFromTop (rowHeight);
+    masterButton.setBounds (masterRow);
+
     auto buttons = area.removeFromBottom (30);
     const auto buttonWidth = (buttons.getWidth() - 16) / 3;
     clearButton.setBounds (buttons.removeFromLeft (buttonWidth));
@@ -382,6 +390,7 @@ void PatchEditor::loadFields()
         groupEditor.setText (info.group, false);
         loadedGroup = info.group;
         notesEditor.setText (info.notes, false);
+        masterButton.setToggleState (info.master, juce::dontSendNotification);
 
         colourHex = info.colour;
 
@@ -434,6 +443,11 @@ void PatchEditor::updateRangeFeedback()
 
     applyButton.setEnabled (valid);
     applyButton.setAlpha (valid ? 1.0f : 0.4f);
+
+    // A master is a single channel per group, so it can only be edited for a
+    // one-channel selection. For ranges the existing value is left untouched.
+    masterButton.setEnabled (targets.size() == 1);
+    masterButton.setAlpha (masterButton.isEnabled() ? 1.0f : 0.4f);
     repaint();
 }
 
@@ -501,6 +515,8 @@ void PatchEditor::commit()
     const auto fixture = fixtureEditor.getText().trim();
     const auto group = groupEditor.getText().trim();
     const auto notes = notesEditor.getText().trim();
+    const auto singleTarget = targets.size() == 1;
+    const auto master = singleTarget && masterButton.getToggleState();
 
     juce::String labelStem = baseLabel;
     bool numbered = false;
@@ -534,7 +550,31 @@ void PatchEditor::commit()
         info.notes = notes;
         info.colour = colourHex;
 
+        // Ranges leave an existing master flag alone; only a single-channel
+        // edit can explicitly set or clear it.
+        if (singleTarget)
+            info.master = master;
+
         patch.setChannel (targets[index], info);
+
+        // At most one master per group. Only a single-channel edit can set it,
+        // so clear the flag on all other channels of this group.
+        if (master && group.isNotEmpty())
+        {
+            for (int candidate = 1; candidate <= PatchData::numChannels; ++candidate)
+            {
+                if (candidate == targets[index])
+                    continue;
+
+                auto other = patch.getChannel (candidate);
+
+                if (other.master && other.group == group)
+                {
+                    other.master = false;
+                    patch.setChannel (candidate, other);
+                }
+            }
+        }
     }
 
     patch.pruneEmptyGroups();
@@ -554,6 +594,7 @@ void PatchEditor::clearFields()
     colourHex.clear();
     fixtureBox.setSelectedId (0, juce::dontSendNotification);
     groupBox.setSelectedId (0, juce::dontSendNotification);
+    masterButton.setToggleState (false, juce::dontSendNotification);
     updateColourButton();
 }
 
