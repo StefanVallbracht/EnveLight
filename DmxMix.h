@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <vector>
 
 // Solo/mute resolution for the DMX output. Channel controls are UI-only
 // atomics, group controls point at the automatable APVTS parameters.
@@ -87,6 +88,94 @@ inline bool isChannelAudible (const DmxMixState& state, size_t zeroBasedChannel)
 {
     return ! state.mute[zeroBasedChannel]
            && (! state.anySolo || state.solo[zeroBasedChannel]);
+}
+
+// One strip's contribution to the fixture's live background preview. Levels
+// are already normalised to 0..1 and the colour channels are the strip's signal
+// colour, not the DMX bytes.
+struct FixtureLiveChannel
+{
+    size_t channel = 0; // zero-based DMX channel
+    float level = 0.0f;
+    float red = 0.0f;
+    float green = 0.0f;
+    float blue = 0.0f;
+    bool master = false;
+    bool ignoreForLiveBackground = false;
+};
+
+// Resolves the additive fixture colour, then applies the group's master dimmer.
+// Ignored effect channels disappear completely, including from the capacity
+// used for scaling. A master that is muted blacks out the preview, while a
+// master that is merely not soloed is ignored so a soloed channel still lights.
+// Returns clamped RGB in 0..1.
+inline std::array<float, 3> resolveFixtureBackground (
+    const std::vector<FixtureLiveChannel>& channels,
+    const DmxMixState& state)
+{
+    float red = 0.0f;
+    float green = 0.0f;
+    float blue = 0.0f;
+    float maxRed = 0.0f;
+    float maxGreen = 0.0f;
+    float maxBlue = 0.0f;
+    float masterLevel = 1.0f;
+    bool hasMaster = false;
+    bool masterMuted = false;
+
+    for (const auto& channel : channels)
+    {
+        if (channel.ignoreForLiveBackground || channel.channel >= state.solo.size())
+            continue;
+
+        const auto audible = isChannelAudible (state, channel.channel);
+        const auto level = audible
+                             ? juce::jlimit (0.0f, 1.0f, channel.level)
+                             : 0.0f;
+
+        if (channel.master)
+        {
+            if (state.mute[channel.channel])
+            {
+                // Mute always wins, even for the master.
+                hasMaster = true;
+                masterMuted = true;
+                masterLevel = 0.0f;
+            }
+            else if (! (state.anySolo && ! state.solo[channel.channel]))
+            {
+                // A master blocked only by somebody else's solo must not drag
+                // the soloed channel down to black.
+                hasMaster = true;
+                masterLevel = level;
+            }
+
+            continue;
+        }
+
+        red += channel.red * level;
+        green += channel.green * level;
+        blue += channel.blue * level;
+
+        maxRed += channel.red;
+        maxGreen += channel.green;
+        maxBlue += channel.blue;
+    }
+
+    if (masterMuted)
+        return { 0.0f, 0.0f, 0.0f };
+
+    const auto capacity = juce::jmax (maxRed, juce::jmax (maxGreen, maxBlue));
+    const auto dimmer = hasMaster ? masterLevel : 1.0f;
+
+    if (capacity <= 0.0f || dimmer <= 0.0f)
+        return { 0.0f, 0.0f, 0.0f };
+
+    const auto scale = dimmer / capacity;
+
+    return { juce::jlimit (0.0f, 1.0f, red * scale),
+             juce::jlimit (0.0f, 1.0f, green * scale),
+             juce::jlimit (0.0f, 1.0f, blue * scale) };
 }
 
 inline void mixDmxChannels (const std::array<std::atomic<float>*, DmxMixControls::numChannels>& levels,

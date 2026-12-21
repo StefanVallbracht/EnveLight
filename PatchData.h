@@ -26,6 +26,10 @@ public:
         // live background but does not take part in the colour mix.
         bool master = false;
 
+        // Effect channels (e.g. strobe or gobo) can be left out of the live
+        // background calculation entirely. DMX output is not affected.
+        bool ignoreForLiveBackground = false;
+
         // Performance state. Stored in the plugin state, but never exported to
         // the patch JSON, because it describes the show, not the patch.
         bool solo = false;
@@ -34,7 +38,8 @@ public:
         bool hasMetadata() const noexcept
         {
             return label.isNotEmpty() || fixture.isNotEmpty() || group.isNotEmpty()
-                || colour.isNotEmpty() || notes.isNotEmpty() || master;
+                || colour.isNotEmpty() || notes.isNotEmpty() || master
+                || ignoreForLiveBackground;
         }
 
         bool isEmpty() const noexcept

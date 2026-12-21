@@ -181,6 +181,88 @@ namespace
                     "audibility matches the output at channel "
                         + juce::String (static_cast<int> (index) + 1));
     }
+
+    void testFixtureBackgroundMasterNotDimmedByOtherSolo()
+    {
+        DmxMixState state;
+        state.anySolo = true;
+        state.solo[1] = true; // channel 2 is the only soloed channel
+
+        const std::vector<FixtureLiveChannel> channels {
+            { 0, 1.0f, 1.0f, 0.0f, 0.0f, true, false },  // channel 1 master
+            { 1, 1.0f, 1.0f, 0.0f, 0.0f, false, false }, // soloed red
+        };
+
+        const auto rgb = resolveFixtureBackground (channels, state);
+
+        expect (rgb[0] > 0.9f && rgb[1] < 0.1f,
+                "a channel solo lights up instead of being dimmed by its master");
+    }
+
+    void testFixtureBackgroundMutedMasterBlacksOut()
+    {
+        DmxMixState state;
+        state.mute[0] = true; // channel 1 master is muted
+
+        const std::vector<FixtureLiveChannel> channels {
+            { 0, 1.0f, 1.0f, 0.0f, 0.0f, true, false },
+            { 1, 1.0f, 0.0f, 1.0f, 0.0f, false, false },
+        };
+
+        const auto rgb = resolveFixtureBackground (channels, state);
+
+        expect (rgb[0] == 0.0f && rgb[1] == 0.0f && rgb[2] == 0.0f,
+                "a muted master still blacks out the group preview");
+    }
+
+    void testFixtureBackgroundGroupSoloKeepsMaster()
+    {
+        DmxMixState state;
+        state.anySolo = true;
+        state.solo[0] = true;
+        state.solo[1] = true;
+
+        const std::vector<FixtureLiveChannel> channels {
+            { 0, 0.5f, 1.0f, 0.0f, 0.0f, true, false },
+            { 1, 1.0f, 0.0f, 1.0f, 0.0f, false, false },
+        };
+
+        const auto rgb = resolveFixtureBackground (channels, state);
+
+        expect (rgb[0] < 0.1f && rgb[1] > 0.4f && rgb[1] < 0.6f,
+                "a master in the soloed group still scales the preview");
+    }
+
+    void testFixtureBackgroundExcludedChannel()
+    {
+        const DmxMixState state;
+
+        const std::vector<FixtureLiveChannel> channels {
+            { 0, 1.0f, 1.0f, 0.0f, 0.0f, true, false },  // master at full
+            { 1, 1.0f, 1.0f, 0.0f, 0.0f, false, true },  // strobe, excluded
+            { 2, 1.0f, 0.0f, 0.0f, 1.0f, false, false }, // blue
+        };
+
+        const auto rgb = resolveFixtureBackground (channels, state);
+
+        expect (rgb[0] < 0.1f && rgb[2] > 0.9f,
+                "an excluded channel adds no colour and no capacity");
+    }
+
+    void testFixtureBackgroundExclusionBeatsMaster()
+    {
+        const DmxMixState state;
+
+        const std::vector<FixtureLiveChannel> channels {
+            { 0, 0.0f, 1.0f, 0.0f, 0.0f, true, true },   // both flags set
+            { 1, 1.0f, 1.0f, 0.0f, 0.0f, false, false },
+        };
+
+        const auto rgb = resolveFixtureBackground (channels, state);
+
+        expect (rgb[0] > 0.9f,
+                "an excluded master does not dim the remaining colour");
+    }
 }
 
 int main()
@@ -194,6 +276,11 @@ int main()
     testMixState();
     testMuteBeatsSoloInState();
     testStateMatchesOutput();
+    testFixtureBackgroundMasterNotDimmedByOtherSolo();
+    testFixtureBackgroundMutedMasterBlacksOut();
+    testFixtureBackgroundGroupSoloKeepsMaster();
+    testFixtureBackgroundExcludedChannel();
+    testFixtureBackgroundExclusionBeatsMaster();
 
     if (failures != 0)
     {

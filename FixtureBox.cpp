@@ -150,61 +150,34 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
         return juce::Colours::black;
 
     // Add the colour-channel light additively (DMX mix), then scale against the
-    // fixture's colour capacity. A fully lit single red channel stays full red,
-    // fully lit RGB becomes white, and one of seven white segments becomes 1/7.
-    // A channel flagged as master dimmer is excluded from the colour mix and
-    // instead scales the overall brightness. Solo/mute apply exactly as they do
-    // to the DMX output, so inaudible channels count as dark.
-    float red = 0.0f;
-    float green = 0.0f;
-    float blue = 0.0f;
-    float maxRed = 0.0f;
-    float maxGreen = 0.0f;
-    float maxBlue = 0.0f;
-    float masterLevel = 1.0f;
-    bool hasMaster = false;
+    // fixture's colour capacity. Master dimming and the solo/mute rules are
+    // resolved together in DmxMix.h so the preview and DMX output agree.
+    std::vector<FixtureLiveChannel> channels;
+    channels.reserve (strips.size());
 
     for (const auto& strip : strips)
     {
-        const auto channelIndex = strip->getChannel() - 1;
-        const auto audible = channelIndex >= 0
-                             && channelIndex < DmxMixState::numChannels
-                             && isChannelAudible (mixState,
-                                                  static_cast<size_t> (channelIndex));
-        const auto level = audible
-                             ? juce::jlimit (0.0f, 1.0f, strip->getLevel01())
-                             : 0.0f;
+        const auto channelNumber = strip->getChannel();
+        const auto channelIndex = channelNumber - 1;
+
+        if (channelIndex < 0 || channelIndex >= DmxMixState::numChannels)
+            continue;
+
+        const auto& info = processor.getPatch().getChannel (channelNumber);
         const auto colour = strip->getSignalColour();
 
-        if (channelIndex >= 0
-            && processor.getPatch().getChannel (strip->getChannel()).master)
-        {
-            hasMaster = true;
-            masterLevel = level;
-            continue;
-        }
-
-        red += colour.getFloatRed() * level;
-        green += colour.getFloatGreen() * level;
-        blue += colour.getFloatBlue() * level;
-
-        maxRed += colour.getFloatRed();
-        maxGreen += colour.getFloatGreen();
-        maxBlue += colour.getFloatBlue();
+        channels.push_back ({ static_cast<size_t> (channelIndex),
+                              strip->getLevel01(),
+                              colour.getFloatRed(),
+                              colour.getFloatGreen(),
+                              colour.getFloatBlue(),
+                              info.master,
+                              info.ignoreForLiveBackground });
     }
 
-    const auto capacity = juce::jmax (maxRed, juce::jmax (maxGreen, maxBlue));
-    const auto dimmer = hasMaster ? masterLevel : 1.0f;
+    const auto rgb = resolveFixtureBackground (channels, mixState);
 
-    if (capacity <= 0.0f || dimmer <= 0.0f)
-        return juce::Colours::black;
-
-    const auto scale = dimmer / capacity;
-
-    return juce::Colour::fromFloatRGBA (juce::jlimit (0.0f, 1.0f, red * scale),
-                                        juce::jlimit (0.0f, 1.0f, green * scale),
-                                        juce::jlimit (0.0f, 1.0f, blue * scale),
-                                        1.0f);
+    return juce::Colour::fromFloatRGBA (rgb[0], rgb[1], rgb[2], 1.0f);
 }
 
 void FixtureBox::updateChildrenColours()

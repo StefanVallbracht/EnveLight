@@ -71,11 +71,17 @@ namespace
         patch.setChannel (1, soloed);
         expect (! patch.getChannel (1).isEmpty(), "solo state keeps a channel alive");
 
-        patch.setChannel (2, makeInfo());
+        auto excluded = makeInfo();
+        excluded.ignoreForLiveBackground = true;
+        patch.setChannel (2, excluded);
+        expect (! patch.getChannel (2).isEmpty(), "an exclusion-only patch stays alive");
+
         patch.clearAll();
 
         expect (patch.getChannel (1).isEmpty(), "clearAll empties channel 1");
         expect (patch.getChannel (2).isEmpty(), "clearAll empties channel 2");
+        expect (! patch.getChannel (2).ignoreForLiveBackground,
+                "clearAll resets the background exclusion");
         expect (patch.getNumGroups() == 0, "clearAll removes the groups");
     }
 
@@ -167,6 +173,38 @@ namespace
         expect (imported.fromJson (patch.toJson()), "master JSON is accepted");
         expect (imported.getChannel (1).master, "JSON keeps the master flag");
         expect (imported.getChannel (3).master, "JSON keeps the second group's master");
+    }
+
+    void testLiveBackgroundExclusion()
+    {
+        PatchData patch;
+
+        auto effect = makeInfo();
+        effect.ignoreForLiveBackground = true;
+        patch.setChannel (5, effect);
+
+        expect (patch.getChannel (5).hasMetadata(),
+                "the exclusion counts as patch metadata");
+        expect (! patch.getChannel (5).isEmpty(), "an excluded channel is not empty");
+
+        PatchData restored;
+        restored.fromValueTree (patch.toValueTree());
+        expect (restored.getChannel (5).ignoreForLiveBackground,
+                "ValueTree keeps the background exclusion");
+
+        PatchData imported;
+        expect (imported.fromJson (patch.toJson()), "exclusion JSON is accepted");
+        expect (imported.getChannel (5).ignoreForLiveBackground,
+                "JSON keeps the background exclusion");
+
+        PatchData legacy;
+        expect (legacy.fromJson (R"({
+            "format": "envelight-patch",
+            "version": 2,
+            "channels": [ { "channel": 8, "label": "Legacy" } ]
+        })"), "legacy JSON without the exclusion is accepted");
+        expect (! legacy.getChannel (8).ignoreForLiveBackground,
+                "old patches default to no exclusion");
     }
 
     void testGroupOrder()
@@ -489,6 +527,7 @@ int main()
     testSetAndClear();
     testGroupManagement();
     testMasterDimmer();
+    testLiveBackgroundExclusion();
     testGroupOrder();
     testPruneEmptyGroups();
     testValueTreeRoundTrip();

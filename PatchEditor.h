@@ -81,6 +81,7 @@ private:
     juce::TextButton cancelButton { "Cancel" };
     juce::TextButton applyButton { "Apply" };
     juce::ToggleButton masterButton { "Master dimmer" };
+    juce::ToggleButton ignoreForLiveBackgroundButton { "Exclude from live background mix" };
 
     juce::String colourHex;
     juce::String loadedGroup;

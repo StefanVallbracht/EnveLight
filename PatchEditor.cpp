@@ -183,6 +183,7 @@ PatchEditor::PatchEditor (PatchData& patchData,
     addAndMakeVisible (colourBox);
     addAndMakeVisible (colourButton);
     addAndMakeVisible (masterButton);
+    addAndMakeVisible (ignoreForLiveBackgroundButton);
     addAndMakeVisible (clearButton);
     addAndMakeVisible (cancelButton);
     addAndMakeVisible (applyButton);
@@ -191,7 +192,13 @@ PatchEditor::PatchEditor (PatchData& patchData,
 
     masterButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
     masterButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff960019));
-    masterButton.setTooltip ("Use this channel as the group's brightness master (scales the live background, not the colour mix). Only one master per group.");
+    masterButton.setTooltip ("Use this channel as the group's brightness master (scales the live background, not the colour mix). Only one master per group. Cannot be combined with 'Exclude from live background mix'.");
+
+    ignoreForLiveBackgroundButton.setColour (juce::ToggleButton::textColourId,
+                                             juce::Colours::white);
+    ignoreForLiveBackgroundButton.setColour (juce::ToggleButton::tickColourId,
+                                             juce::Colour (0xff960019));
+    ignoreForLiveBackgroundButton.setTooltip ("Leave this channel out of the group's live background colour, e.g. for strobe or effect channels. DMX output and its own brightness bar are unaffected. Cannot be combined with 'Master dimmer'.");
 
     colourButton.setTooltip ("Choose the colour for the title and brightness bar");
     colourButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff960019));
@@ -211,6 +218,8 @@ PatchEditor::PatchEditor (PatchData& patchData,
     }
 
     colourButton.addListener (this);
+    masterButton.addListener (this);
+    ignoreForLiveBackgroundButton.addListener (this);
     clearButton.addListener (this);
     cancelButton.addListener (this);
     applyButton.addListener (this);
@@ -323,6 +332,9 @@ void PatchEditor::resized()
     auto masterRow = area.removeFromTop (rowHeight);
     masterButton.setBounds (masterRow);
 
+    auto excludeRow = area.removeFromTop (rowHeight);
+    ignoreForLiveBackgroundButton.setBounds (excludeRow);
+
     auto buttons = area.removeFromBottom (30);
     const auto buttonWidth = (buttons.getWidth() - 16) / 3;
     clearButton.setBounds (buttons.removeFromLeft (buttonWidth));
@@ -347,6 +359,18 @@ void PatchEditor::buttonClicked (juce::Button* button)
     else if (button == &clearButton)
     {
         clearFields();
+    }
+    else if (button == &masterButton)
+    {
+        // The two background flags are mutually exclusive for new edits.
+        if (masterButton.getToggleState())
+            ignoreForLiveBackgroundButton.setToggleState (false,
+                                                          juce::dontSendNotification);
+    }
+    else if (button == &ignoreForLiveBackgroundButton)
+    {
+        if (ignoreForLiveBackgroundButton.getToggleState())
+            masterButton.setToggleState (false, juce::dontSendNotification);
     }
     else if (button == &previousButton)
     {
@@ -390,7 +414,13 @@ void PatchEditor::loadFields()
         groupEditor.setText (info.group, false);
         loadedGroup = info.group;
         notesEditor.setText (info.notes, false);
-        masterButton.setToggleState (info.master, juce::dontSendNotification);
+        // Imported patches can contain both flags. Ignore wins, so show only
+        // the exclusion and let Apply clean up the master flag.
+        const auto exclude = info.ignoreForLiveBackground;
+        masterButton.setToggleState (info.master && ! exclude,
+                                     juce::dontSendNotification);
+        ignoreForLiveBackgroundButton.setToggleState (exclude,
+                                                      juce::dontSendNotification);
 
         colourHex = info.colour;
 
@@ -517,6 +547,7 @@ void PatchEditor::commit()
     const auto notes = notesEditor.getText().trim();
     const auto singleTarget = targets.size() == 1;
     const auto master = singleTarget && masterButton.getToggleState();
+    const auto exclude = ignoreForLiveBackgroundButton.getToggleState();
 
     juce::String labelStem = baseLabel;
     bool numbered = false;
@@ -550,9 +581,15 @@ void PatchEditor::commit()
         info.notes = notes;
         info.colour = colourHex;
 
+        // The exclusion is per channel, so it also applies to ranges and lists.
+        // It wins over a master flag, including one loaded from an older patch.
+        info.ignoreForLiveBackground = exclude;
+
         // Ranges leave an existing master flag alone; only a single-channel
         // edit can explicitly set or clear it.
-        if (singleTarget)
+        if (exclude)
+            info.master = false;
+        else if (singleTarget)
             info.master = master;
 
         patch.setChannel (targets[index], info);
@@ -595,6 +632,7 @@ void PatchEditor::clearFields()
     fixtureBox.setSelectedId (0, juce::dontSendNotification);
     groupBox.setSelectedId (0, juce::dontSendNotification);
     masterButton.setToggleState (false, juce::dontSendNotification);
+    ignoreForLiveBackgroundButton.setToggleState (false, juce::dontSendNotification);
     updateColourButton();
 }
 

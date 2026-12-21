@@ -132,6 +132,10 @@ channel:
 - **Master dimmer** for one channel per group: it is excluded from the live
   colour mix and scales the group background brightness instead (only editable
   for a single-channel selection)
+- **Exclude from live background mix** for effect channels such as strobes: the
+  channel still drives DMX and its own brightness bar, but no longer tints or
+  dims the group background (works for single channels and ranges; cannot be
+  combined with `Master dimmer`)
 - free-form notes
 
 The patch dialog has **Clear** (empty the fields but keep the dialog open),
@@ -172,6 +176,15 @@ restored with the DAW project.
       "colour": "FF0000",
       "master": true,
       "notes": ""
+    },
+    {
+      "channel": 2,
+      "label": "Strobe",
+      "fixture": "Strobe",
+      "group": "Front",
+      "colour": "FFFFFF",
+      "ignoreForLiveBackground": true,
+      "notes": ""
     }
   ],
   "groups": [
@@ -188,7 +201,9 @@ restored with the DAW project.
 The format marker is `envelight-patch`; files with the old
 `garage-lights-patch` marker are rejected. Solo/mute state is never written to
 JSON. The optional `master` flag marks one channel per group as the brightness
-master for the live background mix.
+master for the live background mix. The optional `ignoreForLiveBackground` flag
+leaves a channel out of that preview entirely; its DMX level is still sent
+normally. Old patches without the flag load with the exclusion off.
 
 ## Host parameters and Ableton Live
 

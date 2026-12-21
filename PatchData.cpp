@@ -19,6 +19,8 @@ namespace
         object->setProperty ("notes", info.notes);
         if (info.master)
             object->setProperty ("master", true);
+        if (info.ignoreForLiveBackground)
+            object->setProperty ("ignoreForLiveBackground", true);
         return object;
     }
 
@@ -413,6 +415,7 @@ juce::ValueTree PatchData::toValueTree() const
         child.setProperty ("colour", info.colour, nullptr);
         child.setProperty ("notes", info.notes, nullptr);
         child.setProperty ("master", info.master, nullptr);
+        child.setProperty ("ignoreForLiveBackground", info.ignoreForLiveBackground, nullptr);
         child.setProperty ("solo", info.solo, nullptr);
         child.setProperty ("mute", info.mute, nullptr);
         tree.addChild (child, -1, nullptr);
@@ -486,6 +489,8 @@ void PatchData::fromValueTree (const juce::ValueTree& tree)
         info.colour = child.getProperty ("colour", {}).toString();
         info.notes = child.getProperty ("notes", {}).toString();
         info.master = static_cast<bool> (child.getProperty ("master", false));
+        info.ignoreForLiveBackground =
+            static_cast<bool> (child.getProperty ("ignoreForLiveBackground", false));
         info.solo = static_cast<bool> (child.getProperty ("solo", false));
         info.mute = static_cast<bool> (child.getProperty ("mute", false));
         setChannel (channel, info);
@@ -611,6 +616,8 @@ bool PatchData::fromJson (const juce::String& json)
         info.colour = object->getProperty ("colour").toString();
         info.notes = object->getProperty ("notes").toString();
         info.master = static_cast<bool> (object->getProperty ("master"));
+        info.ignoreForLiveBackground =
+            static_cast<bool> (object->getProperty ("ignoreForLiveBackground"));
 
         imported.setChannel (channel, info);
     }
