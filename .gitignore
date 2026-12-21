@@ -1,4 +1,4 @@
-# Portable toolchain and build outputs
+﻿# Portable toolchain and build outputs
 _tools/
 build/
 .vs/
@@ -10,7 +10,3 @@ build/
 # OS noise
 Thumbs.db
 Desktop.ini
-
-# Keep the historical Builds/ folder tracked; only ignore generated intermediates there.
-Builds/Intermediates/
-Builds/VisualStudio*/
