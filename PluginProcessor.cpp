@@ -93,7 +93,9 @@ void EnveLightAudioProcessor::setChannelSolo (int channel, bool state)
     auto info = patch.getChannel (channel);
     info.solo = state;
     patch.setChannel (channel, info);
-    channelSolo[static_cast<size_t> (channel - 1)].store (state);
+    // setChannel clears solo on a master; keep the atomics in sync with that.
+    channelSolo[static_cast<size_t> (channel - 1)]
+        .store (patch.getChannel (channel).solo);
 }
 
 void EnveLightAudioProcessor::setChannelMute (int channel, bool state)

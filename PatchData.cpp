@@ -56,6 +56,11 @@ void PatchData::setChannel (int channel, const ChannelInfo& info)
     auto normalised = info;
     normalised.group = info.group.trim();
 
+    // A master's channel solo would isolate only the dimmer and leave the
+    // fixture dark. The group's Solo button is the meaningful control here.
+    if (normalised.master)
+        normalised.solo = false;
+
     if (normalised.group.isNotEmpty())
     {
         ensureGroup (normalised.group);

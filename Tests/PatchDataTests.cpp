@@ -164,6 +164,13 @@ namespace
         expect (patch.getChannel (4).hasMetadata(), "master counts as patch metadata");
         expect (! patch.getChannel (4).isEmpty(), "a master-only channel is not empty");
 
+        auto soloedMaster = makeInfo();
+        soloedMaster.master = true;
+        soloedMaster.solo = true;
+        patch.setChannel (6, soloedMaster);
+        expect (! patch.getChannel (6).solo,
+                "setting a master clears its channel solo");
+
         PatchData restored;
         restored.fromValueTree (patch.toValueTree());
         expect (restored.getChannel (1).master, "ValueTree keeps the master flag");

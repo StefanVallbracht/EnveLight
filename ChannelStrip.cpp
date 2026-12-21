@@ -66,6 +66,10 @@ void ChannelStrip::refresh()
 {
     const auto& info = patch.getChannel (channel);
 
+    // A master's channel solo would isolate only the dimmer. The group header
+    // already has the meaningful Solo control for the whole fixture.
+    soloButton.setVisible (! info.master);
+
     // The chosen colour is used verbatim: title, bar fill and bar frame all
     // share it, so a single colour selector is enough.
     titleColour = ColourUtils::fromHex (info.colour, juce::Colours::white);
@@ -153,9 +157,16 @@ void ChannelStrip::resized()
     area.removeFromTop (titleHeight);
     auto buttonRow = area.removeFromTop (buttonHeight);
 
-    const int buttonWidth = (buttonRow.getWidth() - 3) / 2;
-    soloButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
-    buttonRow.removeFromLeft (3);
+    const bool showSolo = ! patch.getChannel (channel).master;
+    const int buttonWidth = showSolo ? (buttonRow.getWidth() - 3) / 2
+                                     : buttonRow.getWidth();
+
+    if (showSolo)
+    {
+        soloButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
+        buttonRow.removeFromLeft (3);
+    }
+
     muteButton.setBounds (buttonRow.removeFromLeft (buttonWidth));
 
     // Leave room for the 2 px coloured + 2 px black frame drawn around the bar.

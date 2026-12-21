@@ -208,6 +208,7 @@ void EnveLightAudioProcessorEditor::resized()
     auto area = getLocalBounds();
 
     const bool narrow = getWidth() < 920;
+    constexpr int controlHeight = 33;
 
     titleArea = area.removeFromTop (76);
     toolbarArea = area.removeFromTop (narrow ? 104 : 88);
@@ -227,35 +228,33 @@ void EnveLightAudioProcessorEditor::resized()
 
     if (narrow)
     {
-        // Compact fallback: console full width, connect button underneath.
+        // Compact fallback: console full width, with Patches on the Connect row.
         bar.removeFromLeft (12);
 
         auto right = bar.removeFromRight (128);
-        right = right.withSizeKeepingCentre (128, juce::jmin (right.getHeight(), 28));
-        patchesButton.setBounds (right.removeFromTop (28));
 
         bar.removeFromRight (12);
-        consoleArea = bar.removeFromTop (50);
+        consoleArea = bar.removeFromTop (49);
         bar.removeFromTop (6);
 
-        const auto connRow = bar.removeFromTop (28);
+        const auto connRow = bar.removeFromTop (controlHeight);
         connectButton.setBounds (connRow.getCentreX() - 56, connRow.getY(),
-                                 112, connRow.getHeight());
+                                 112, controlHeight);
+        patchesButton.setBounds (right.getX(), connRow.getY(),
+                                 right.getWidth(), controlHeight);
     }
     else
     {
-        // Wide: console next to a bottom-aligned connect button, patch actions
-        // in a column on the far right.
+        // Wide: console next to bottom-aligned Patches and Connect buttons.
         bar.removeFromLeft (24);
 
         auto right = bar.removeFromRight (128);
-        right = right.withSizeKeepingCentre (128, 28);
-        patchesButton.setBounds (right.removeFromTop (28));
+        patchesButton.setBounds (right.removeFromBottom (controlHeight));
 
         bar.removeFromRight (24);
 
         auto connectArea = bar.removeFromRight (112);
-        connectButton.setBounds (connectArea.removeFromBottom (33));
+        connectButton.setBounds (connectArea.removeFromBottom (controlHeight));
 
         bar.removeFromRight (12);
         consoleArea = bar;
