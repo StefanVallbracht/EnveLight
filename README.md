@@ -1,31 +1,50 @@
 # EnveLight
 
-The repository is distributed under the GNU GPLv3 license. https://www.gnu.org/licenses/gpl-3.0.en.html#header
+EnveLight is an open-source DMX lighting controller. It runs as a VST3 plugin
+inside a DAW or as a standalone app on its own.
 
-EnveLight is an independent fork of the open source **Garage Lights** plugin by
-**Saling To Mars** (https://github.com/spensbot/Garage-Lights), maintained by
-**airman**. It keeps the original GPLv3 licensing and attribution while adding
-fixture groups, solo/mute and colour editing.
+In VST3 mode it exposes a full 512-channel DMX universe as host parameters, so
+levels can be driven from automation, MIDI mappings, controller surfaces or the
+plugin GUI. In standalone mode the same 512 channels are controlled directly in
+the app. In both cases the universe is sent over FTDI to an interface that speaks
+the ENTTEC DMX USB Pro widget protocol – the original Pro/Pro Mk2 and compatible
+clones such as DMXKing or Eurolite. EnveLight does not process audio; the DAW or
+the standalone app is the lighting desk.
 
-Welcome to the EnveLight project!
-
-This project aims to create an open source audio plugin that provides simple control of DMX lighting within a DAW. The plugin will provide a DMX universe (512 channels) of parameters that users can control within the DAW via automation, midi control, the plugin GUI, or any other method the DAW provides for parameter adjustment.
-
-Created with the Juce application framework. The contents of this repository can be copied into a JUCE projucer project "Source" folder to be compiled. https://juce.com/get-juce
-
-Currently only supports ENNTEC DMX Pro compatible USB interfaces. Several of the functions in "UsbDmxPro.h" are based on a C++ code example found on ENNTEC's site. https://www.enttec.com/us/products/controls/dmx-usb/open-dmx-usb/
-
-Communicates with the USB device using the included FTDI driver. The included driver is for windows 64 bit. Additional drivers can be downloaded here: http://www.ftdichip.com/Drivers/D2XX.htm
-
-
-I'm not opposed to adding features/fixing bugs within the code. Let me know if you have ideas/problems and I might look into it :)
-
-I created this plugin because I searched far and wide for something with the same features.  It either doesn't exist, or I couldn't find it... Until now. 
-Hope you enjoy the plugin!
+EnveLight is an independent GPLv3 fork of [Garage Lights](https://github.com/spensbot/Garage-Lights)
+by Saling To Mars, maintained by **airman**. It keeps the original GPLv3 licensing
+and attribution, but turns the original “512 DMX channels as parameters” idea into
+a much more practical lighting workflow.
 
 ![EnveLight GUI](Resources/EnveLight-screenshot.png)
 
-## Modern CMake build (JUCE 9)
+## Download
+
+**[Download the latest Windows release](https://github.com/airman/EnveLight/releases/latest)**
+
+The ZIP contains the ready-to-use **VST3 plugin** and **Standalone app**
+(`EnveLight.vst3`, `EnveLight.exe`, plus `ftd2xx64.dll`). No building required.
+Copy the VST3 bundle into your DAW's VST3 folder, or run the standalone exe directly.
+
+[![Latest release](https://img.shields.io/github/v/release/airman/EnveLight?label=Download)](https://github.com/airman/EnveLight/releases/latest)
+
+## Highlights compared to Garage Lights
+
+- **Practical fixture groups:** Channels can be organized into fixture/area groups with coloured headers, reorderable layout, per-group Solo/Mute, and a live mixed group background.
+- **Tidier, clearer interface:** Dark red UI, resizable/scrollable window, cleaner patch workflow, clearer brightness bars with level guides, and “Hide unpatched” for large setups.
+- **Easier DAW assignment:** Patch names are carried into the host as readable parameter names (e.g. `Front: Key light`, `Front: Solo`, `Front: Mute`) instead of generic channel numbers, which makes automation and MIDI/controller mapping much easier to find in Ableton Live and other DAWs.
+- **Stronger patch editing:** Range-based patching (`12-19`, `12,14,20-22`), fixture/group pickers, colour editor, per-group master dimmer, import/export, and safe delete-all.
+- **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-reconnect after USB loss, blackout only when connected, and patch data saved with the DAW project.
+
+## Compatibility
+
+- Windows 10/11 x64
+- VST3 + Standalone (CMake/JUCE 9 build)
+- FTDI-based interfaces that speak the **ENTTEC DMX USB Pro widget protocol** (original Pro/Pro Mk2 and compatible clones such as DMXKing or Eurolite). The **ENTTEC Open DMX USB is not supported**.
+
+> Distributed under the GNU GPLv3: https://www.gnu.org/licenses/gpl-3.0.en.html#header
+
+## Build from source
 
 This fork keeps the original GPLv3 licensing and upstream attribution, but builds
 with JUCE 9 and CMake instead of the old Projucer project.
@@ -233,7 +252,9 @@ ctest --preset windows-x64-release-tests
   bundle. If you move a binary manually, copy `ftd2xx64.dll` with it, or install
   the FTDI D2XX driver system-wide.
 - **No DMX interface is found**
-  EnveLight talks to Enttec DMX USB Pro compatible devices through FTDI.
+  EnveLight talks to FTDI-based devices that speak the ENTTEC DMX USB Pro widget
+  protocol (original Pro/Pro Mk2 and compatible clones). The Open DMX USB is not
+  supported.
   Install the FTDI D2XX driver, close other DMX software that may hold the port,
   and connect only the interface you want to use.
 - **Patch labels are not restored**
@@ -242,6 +263,11 @@ ctest --preset windows-x64-release-tests
 - **Title/footer font looks different**
   The title and footer always use the embedded `Resources/airman.ttf`, which is
   compiled into the binary. Other UI text uses JUCE's default sans-serif font.
+
+## Development note
+
+Parts of this fork's development were carried out with AI assistance.
+The code was built and tested locally; the maintainer is responsible for releases.
 
 ## Licensing note
 
