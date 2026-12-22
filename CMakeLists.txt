@@ -84,6 +84,15 @@ if(WIN32)
     endforeach()
 endif()
 
+# Ship the demo patch alongside the release binaries so it can be included in the
+# download ZIP.
+add_custom_command(TARGET EnveLight POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/Resources/envelight-demo-patch.json"
+            "$<TARGET_FILE_DIR:EnveLight>"
+    COMMENT "Copying demo patch next to EnveLight artefacts"
+)
+
 target_link_libraries(EnveLight
     PRIVATE
         EnveLightBinaryData
