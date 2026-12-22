@@ -59,7 +59,9 @@ Requirements:
 
 - Windows 10/11 x64
 - Visual Studio 2022 or 2026 with the **Desktop development with C++** workload
-- CMake 3.22 or newer (the repository presets currently target Visual Studio 2026)
+- CMake 3.22 or newer (the repository presets currently target Visual Studio 2026).
+  Use the CMake put on `PATH` by `scripts/env.ps1` (4.5.1); the CMake 4.3 bundled
+  with Visual Studio 2026 rejects JUCE 9.0.6's `ExactVersion` value
 - The JUCE submodule in `third_party/JUCE` (JUCE 9.0.6)
 
 From the repository root:
@@ -79,6 +81,7 @@ The release build produces:
 
 - `build/windows-x64-release/EnveLight_artefacts/Release/VST3/EnveLight.vst3`
 - `build/windows-x64-release/EnveLight_artefacts/Release/Standalone/EnveLight.exe`
+- `build/windows-x64-release/EnveLight_artefacts/Release/envelight-demo-patch.json`
 - `ftd2xx64.dll` next to both binaries
 
 Only VST3 and Standalone are built. VST2/AAX are intentionally not part of this
@@ -95,9 +98,9 @@ full-saturation 14-colour patch palette.
 
 The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
-The **Patches** menu on the right. A single
-**Connect** button both connects and disconnects the DMX interface; it turns
-green and reads **Connected** while the device is open. EnveLight connects
+the **Patches** menu on the right. A single **Connect** button both connects
+and disconnects the DMX interface; it turns green and reads **Connected** while
+the device is open. EnveLight connects
 automatically on startup as soon as a single compatible interface is found,
 and keeps polling until one is plugged in. If the interface is unplugged it is
 released after a few failed frames and reconnects automatically once the device
@@ -247,9 +250,9 @@ Two host limits are worth knowing:
 
 ## Tests
 
-`PatchData` and the DMX solo/mute mixer have small console test suites for JSON,
-ValueTree and mix-rule regressions. Tests are opt-in so a normal plugin build
-stays fast:
+`PatchData`, the DMX solo/mute mixer and the connection/group-slot policies
+have small console test suites for JSON, ValueTree, mix-rule and state-mapping
+regressions. Tests are opt-in so a normal plugin build stays fast:
 
 ```powershell
 cmake --preset windows-x64-release-tests
@@ -266,6 +269,10 @@ ctest --preset windows-x64-release-tests
 - **`Could not find generator "Visual Studio 18 2026"`**
   The presets target Visual Studio 2026. With Visual Studio 2022, change both
   configure presets to `Visual Studio 17 2022`, or install the 2026 toolset.
+- **`Bad COMPATIBILITY value used for WRITE_BASIC_CONFIG_VERSION_FILE(): "ExactVersion"`**
+  Visual Studio's bundled CMake 4.3 rejects the `ExactVersion` value used by
+  JUCE 9.0.6 during configure. Source `scripts/env.ps1` so the portable CMake
+  from `_tools` is used, or put another compatible CMake version first on `PATH`.
 - **CMake keeps using an old compiler or SDK**
   Delete the corresponding `build/windows-x64-*` directory and configure again.
   Do not mix CMake generators in one build directory.

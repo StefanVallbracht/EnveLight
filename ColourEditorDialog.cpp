@@ -57,7 +57,7 @@ ColourEditorDialog::ColourEditorDialog()
     configureColourEditor (blueEditor, 3);
 
     const auto enDash = juce::String::fromUTF8 ("\xe2\x80\x93");
-    hexEditor.setTooltip ("Hex colour, e.g. #FF0000");
+    hexEditor.setTooltip ("Hex colour, 6 digits (e.g. FF0000)");
     redEditor.setTooltip ("Red (0" + enDash + "255)");
     greenEditor.setTooltip ("Green (0" + enDash + "255)");
     blueEditor.setTooltip ("Blue (0" + enDash + "255)");
@@ -117,8 +117,6 @@ ColourEditorDialog::ColourEditorDialog()
 
     cancelButton.onClick = [this] { setVisible (false); };
     okButton.onClick = [this] { accept(); };
-
-    updateEditorColours();
 }
 
 ColourEditorDialog::~ColourEditorDialog()
@@ -409,10 +407,4 @@ void ColourEditorDialog::updateGroupNameFeedback()
 
     okButton.setEnabled (valid);
     okButton.setAlpha (valid ? 1.0f : 0.4f);
-}
-
-void ColourEditorDialog::updateEditorColours()
-{
-    for (auto* editor : { &hexEditor, &redEditor, &greenEditor, &blueEditor })
-        editor->setFont (juce::FontOptions { 15.0f });
 }

@@ -34,15 +34,7 @@ void FixtureCanvas::setHideUnpatched (bool shouldHide)
 
 void FixtureCanvas::setAvailableWidth (int width)
 {
-    const auto safeWidth = juce::jmax (300, width);
-
-    if (availableWidth == safeWidth)
-    {
-        layoutContent();
-        return;
-    }
-
-    availableWidth = safeWidth;
+    availableWidth = juce::jmax (300, width);
     layoutContent();
 }
 

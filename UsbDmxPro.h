@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "pro_driver.h"
+#include "ConnectionPolicy.h"
 #include "DmxMix.h"
 
 #include <array>
@@ -52,7 +53,7 @@ public:
         if (connected.load())
             return;
 
-        if (openAndHandshake())
+        if (ConnectionPolicy::canOpenInterface (numDevices) && openAndHandshake())
         {
             connected.store (true);
             connectionLost.store (false);
@@ -60,8 +61,8 @@ public:
         }
         else
         {
-            // No device (or the handshake failed): keep polling once a second
-            // so the interface is picked up when it becomes available.
+            // No single device (or the handshake failed): keep polling once a
+            // second so the interface is picked up when it becomes available.
             startTimer (1000);
         }
     }
@@ -111,7 +112,8 @@ private:
 
             // Only reconnect automatically after an unexpected loss or an
             // explicit connect request; a manual disconnect stays disconnected.
-            if (autoReconnect && numDevices == 1 && openAndHandshake())
+            if (ConnectionPolicy::shouldAutoConnect (autoReconnect, numDevices)
+                && openAndHandshake())
             {
                 connected.store (true);
                 connectionLost.store (false);
@@ -123,8 +125,10 @@ private:
         }
 
         // Poll the APVTS atomics and the patch-derived solo/mute atomics so
-        // automation changes are picked up without a listener.
-        mixDmxChannels (channelParams, mixControls, myDmx);
+        // automation changes are picked up without a listener. During blackout
+        // the fixed zero frame is sent, so the mix can be skipped.
+        if (! blackout.load())
+            mixDmxChannels (channelParams, mixControls, myDmx);
 
         if (sendDmx())
         {
@@ -225,35 +229,30 @@ private:
 
     int sendData (int label, const juce::uint8* data, int length)
     {
-        if (deviceHandle == nullptr)
+        constexpr auto maxPayload = static_cast<int> (txPacket.size())
+                                    - DMX_HEADER_LENGTH - 1;
+
+        if (deviceHandle == nullptr || length < 0 || length > maxPayload)
             return NO_RESPONSE;
 
-        const juce::uint8 header[DMX_HEADER_LENGTH] = {
-            DMX_START_CODE,
-            static_cast<juce::uint8> (label),
-            static_cast<juce::uint8> (length & OFFSET),
-            static_cast<juce::uint8> (length >> BYTE_LENGTH)
-        };
-        const juce::uint8 endCode = DMX_END_CODE;
+        txPacket[0] = DMX_START_CODE;
+        txPacket[1] = static_cast<juce::uint8> (label);
+        txPacket[2] = static_cast<juce::uint8> (length & OFFSET);
+        txPacket[3] = static_cast<juce::uint8> (length >> BYTE_LENGTH);
+
+        if (length > 0)
+            std::memcpy (txPacket.data() + DMX_HEADER_LENGTH, data,
+                         static_cast<size_t> (length));
+
+        txPacket[static_cast<size_t> (DMX_HEADER_LENGTH + length)] = DMX_END_CODE;
+
+        // Send header, payload and end code in one USB transfer so the frame
+        // cannot be split and only one transfer per DMX frame is needed.
+        const auto total = static_cast<DWORD> (DMX_HEADER_LENGTH + length + 1);
         DWORD written = 0;
-        FT_STATUS result = FT_OK;
+        const auto result = FT_Write (deviceHandle, txPacket.data(), total, &written);
 
-        result = FT_Write (deviceHandle, const_cast<juce::uint8*> (header),
-                           DMX_HEADER_LENGTH, &written);
-
-        if (result != FT_OK || written != DMX_HEADER_LENGTH)
-            return NO_RESPONSE;
-
-        result = FT_Write (deviceHandle, const_cast<juce::uint8*> (data),
-                           static_cast<DWORD> (length), &written);
-
-        if (result != FT_OK || written != static_cast<DWORD> (length))
-            return NO_RESPONSE;
-
-        result = FT_Write (deviceHandle, const_cast<juce::uint8*> (&endCode),
-                           ONE_BYTE, &written);
-
-        if (result != FT_OK || written != ONE_BYTE)
+        if (result != FT_OK || written != total)
             return NO_RESPONSE;
 
         return TRUE;
@@ -357,6 +356,7 @@ private:
     DMXUSBPROParamsType widgetParams {};
     std::array<juce::uint8, dmxDataLength> myDmx {};
     std::array<juce::uint8, dmxDataLength> blackoutDmx {};
+    std::array<juce::uint8, DMX_HEADER_LENGTH + dmxDataLength + 1> txPacket {};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (UsbDmxPro)
 };

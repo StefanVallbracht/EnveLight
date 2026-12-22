@@ -165,6 +165,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
         lastConnectionLost = usb.hasConnectionLost();
         lastAutoReconnectArmed = usb.isAutoReconnectArmed();
         lastDeviceCount = usb.getDeviceCount();
+        updateConnectionStatus();
         repaint();
     };
     blackoutButton.onClick = [this]
@@ -254,8 +255,6 @@ void EnveLightAudioProcessorEditor::timerCallback()
 void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (gp.windowBackground);
-
-    updateConnectionStatus();
 
     // Rounded canvas behind the transparent viewport.
     const auto canvasBounds = viewport.getBounds().toFloat();
@@ -381,12 +380,12 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
     if (connectAttempt)
     {
         connectAttempt = false;
-        // Only a real failure if a device was present; otherwise we are
-        // waiting for one and will connect automatically when it appears.
-        connectionFailed = ! connected && deviceCount > 0;
+        // Only a real failure if exactly one device was present but could not
+        // be opened; with zero or several devices the messages below apply.
+        connectionFailed = ! connected && deviceCount == 1;
     }
 
-    if (connected || deviceCount == 0)
+    if (connected || deviceCount != 1)
         connectionFailed = false;
 
     // Blackout only makes sense while connected: drop it and grey the button
@@ -507,15 +506,11 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
                                 if (safeThis == nullptr)
                                     return;
 
-                                const auto removedIndex =
-                                    safeThis->processor.getPatch().removeGroup (groupName);
-
-                                if (removedIndex < 0)
+                                if (safeThis->processor.getPatch().removeGroup (groupName) < 0)
                                     return;
 
-                                // Move slot-based solo/mute states with the groups so the
-                                // next group up does not inherit the removed slot's state.
-                                safeThis->processor.shiftGroupStatesAfterRemoval (removedIndex);
+                                // patchChanged() realigns the slot-based group
+                                // solo/mute states with the remaining groups.
                                 safeThis->processor.patchChanged();
                             });
 
@@ -686,6 +681,9 @@ void EnveLightAudioProcessorEditor::importJson()
                 return;
             }
 
+            // Patch JSON never contains performance state, so start with all
+            // group solo/mute slots off instead of reusing the old show state.
+            safeThis->processor.resetGroupMixStates();
             safeThis->patchEditor.setChannel (safeThis->patchEditor.getChannel());
             safeThis->processor.patchChanged();
         });

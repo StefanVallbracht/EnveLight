@@ -51,8 +51,6 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
     setSize (widthForColumns (1), heightForChannels (0, 1));
 
     setTooltip (juce::String::fromUTF8 ("Drag to reorder \xc2\xb7 double-click for the group colour"));
-
-    startTimerHz (24);
 }
 
 FixtureBox::~FixtureBox() = default;
@@ -140,22 +138,35 @@ void FixtureBox::applyGroupState()
         groupColour = juce::Colour (0xff351010);
     }
 
+    // The 24 Hz live preview timer is only needed while the body follows the
+    // channel levels; manual-colour groups stay idle.
+    if (liveBackground)
+    {
+        if (! isTimerRunning())
+            startTimerHz (24);
+    }
+    else
+    {
+        stopTimer();
+    }
+
     bodyColour = liveBackground ? computeLiveBodyColour (processor.getMixState())
                                 : groupColour;
     textColour = ColourUtils::readableTextColour (groupColour.withAlpha (1.0f));
     updateChildrenColours();
 }
 
-juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) const
+juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState)
 {
+    liveChannels.clear();
+
     if (strips.empty())
         return juce::Colours::black;
 
     // Add the colour-channel light additively (DMX mix), then scale against the
     // fixture's colour capacity. Master dimming and the solo/mute rules are
     // resolved together in DmxMix.h so the preview and DMX output agree.
-    std::vector<FixtureLiveChannel> channels;
-    channels.reserve (strips.size());
+    liveChannels.reserve (strips.size());
 
     for (const auto& strip : strips)
     {
@@ -168,16 +179,16 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState) con
         const auto& info = processor.getPatch().getChannel (channelNumber);
         const auto colour = strip->getSignalColour();
 
-        channels.push_back ({ static_cast<size_t> (channelIndex),
-                              strip->getLevel01(),
-                              colour.getFloatRed(),
-                              colour.getFloatGreen(),
-                              colour.getFloatBlue(),
-                              info.master,
-                              info.ignoreForLiveBackground });
+        liveChannels.push_back ({ static_cast<size_t> (channelIndex),
+                                  strip->getLevel01(),
+                                  colour.getFloatRed(),
+                                  colour.getFloatGreen(),
+                                  colour.getFloatBlue(),
+                                  info.master,
+                                  info.ignoreForLiveBackground });
     }
 
-    const auto rgb = resolveFixtureBackground (channels, mixState);
+    const auto rgb = resolveFixtureBackground (liveChannels, mixState);
 
     return juce::Colour::fromFloatRGBA (rgb[0], rgb[1], rgb[2], 1.0f);
 }

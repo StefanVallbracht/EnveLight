@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <vector>
 
 #include "DmxMix.h"
 #include "PatchData.h"
@@ -48,13 +49,10 @@ public:
     PatchData& getPatch() noexcept { return patch; }
     UsbDmxPro& getUsbDmxPro() noexcept { return *usbDmxPro; }
 
-    // Called after anything in the patch changed. Rebuilds the DMX group
+    // Called after anything in the patch changed. Keeps the slot-based group
+    // solo/mute states aligned with the group list, rebuilds the DMX group
     // mapping, publishes the new host parameter names and tells the editor.
     void patchChanged();
-
-    // Keeps slot-based group solo/mute states aligned when a group is removed.
-    // Must be called on the message thread before patchChanged().
-    void shiftGroupStatesAfterRemoval (int removedIndex);
 
     // Resets all group solo/mute host parameters to off.
     void resetGroupMixStates();
@@ -80,6 +78,8 @@ private:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     void handleAsyncUpdate() override;
+    void reconcileGroupMixStates();
+    void resetGroupMixOrder();
     void refreshGroupMapping();
     void syncChannelPerformance();
 
@@ -101,6 +101,9 @@ private:
     DmxMixControls mixControls;
     std::unique_ptr<UsbDmxPro> usbDmxPro;
     juce::ChangeBroadcaster patchBroadcaster;
+
+    // Group names in slot order that the current g<n>s/m parameter values belong to.
+    std::vector<juce::String> groupMixOrder;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnveLightAudioProcessor)
 };

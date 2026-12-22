@@ -245,6 +245,8 @@ PatchEditor::PatchEditor (PatchData& patchData,
 PatchEditor::~PatchEditor()
 {
     colourButton.removeListener (this);
+    masterButton.removeListener (this);
+    ignoreForLiveBackgroundButton.removeListener (this);
     clearButton.removeListener (this);
     cancelButton.removeListener (this);
     applyButton.removeListener (this);

@@ -61,7 +61,7 @@ private:
     void timerCallback() override;
     void applyGroupState();
     void updateChildrenColours();
-    juce::Colour computeLiveBodyColour (const DmxMixState& mixState) const;
+    juce::Colour computeLiveBodyColour (const DmxMixState& mixState);
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;
@@ -74,6 +74,7 @@ private:
     bool liveBackground = true;
 
     std::vector<std::unique_ptr<ChannelStrip>> strips;
+    std::vector<FixtureLiveChannel> liveChannels;
     juce::TextButton soloButton { "S" };
     juce::TextButton muteButton { "M" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> soloAttachment;

@@ -10,3 +10,6 @@ build/
 # OS noise
 Thumbs.db
 Desktop.ini
+
+# Local README preview
+README-preview.html

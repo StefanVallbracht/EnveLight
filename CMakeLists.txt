@@ -44,6 +44,8 @@ target_sources(EnveLight
         FixtureCanvas.cpp
         UsbDmxPro.h
         DmxMix.h
+        ConnectionPolicy.h
+        GroupSlotMap.h
         ParameterNames.h
         ColourUtils.h
         GuiParams.h
@@ -161,4 +163,31 @@ if(ENVELIGHT_BUILD_TESTS)
     )
 
     add_test(NAME DmxMixTests COMMAND EnveLightDmxMixTests)
+
+    juce_add_console_app(EnveLightStatePolicyTests
+        PRODUCT_NAME "EnveLight State Policy Tests"
+        NEEDS_WEB_BROWSER FALSE
+        NEEDS_CURL FALSE
+    )
+
+    target_sources(EnveLightStatePolicyTests
+        PRIVATE
+            Tests/StatePolicyTests.cpp
+    )
+
+    target_compile_definitions(EnveLightStatePolicyTests
+        PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+    )
+
+    target_link_libraries(EnveLightStatePolicyTests
+        PRIVATE
+            juce::juce_core
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags
+    )
+
+    add_test(NAME StatePolicyTests COMMAND EnveLightStatePolicyTests)
 endif()

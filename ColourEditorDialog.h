@@ -51,7 +51,6 @@ private:
     void applyHexField();
     void applyRgbFields();
     void accept();
-    void updateEditorColours();
     bool isGroupNameValid() const;
     void updateGroupNameFeedback();
 

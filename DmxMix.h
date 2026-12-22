@@ -46,6 +46,21 @@ inline DmxMixState resolveDmxMixState (const DmxMixControls& controls) noexcept
 {
     DmxMixState state;
 
+    // Read the group parameters once per frame instead of once per channel.
+    std::array<bool, DmxMixControls::maxGroups> groupSoloStates {};
+    std::array<bool, DmxMixControls::maxGroups> groupMuteStates {};
+
+    for (int group = 0; group < DmxMixControls::maxGroups; ++group)
+    {
+        if (controls.groupSolo != nullptr)
+            groupSoloStates[static_cast<size_t> (group)]
+                = isGroupToggleOn (*controls.groupSolo, group);
+
+        if (controls.groupMute != nullptr)
+            groupMuteStates[static_cast<size_t> (group)]
+                = isGroupToggleOn (*controls.groupMute, group);
+    }
+
     for (size_t index = 0; index < state.solo.size(); ++index)
     {
         bool channelSoloState = false;
@@ -63,15 +78,9 @@ inline DmxMixState resolveDmxMixState (const DmxMixControls& controls) noexcept
 
             if (slot >= 1 && slot <= DmxMixControls::maxGroups)
             {
-                const auto groupIndex = slot - 1;
-
-                if (controls.groupSolo != nullptr)
-                    channelSoloState = channelSoloState
-                                     || isGroupToggleOn (*controls.groupSolo, groupIndex);
-
-                if (controls.groupMute != nullptr)
-                    channelMuteState = channelMuteState
-                                     || isGroupToggleOn (*controls.groupMute, groupIndex);
+                const auto groupIndex = static_cast<size_t> (slot - 1);
+                channelSoloState = channelSoloState || groupSoloStates[groupIndex];
+                channelMuteState = channelMuteState || groupMuteStates[groupIndex];
             }
         }
 

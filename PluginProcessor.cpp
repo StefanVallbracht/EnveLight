@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "GroupSlotMap.h"
 #include "ParameterNames.h"
 #include "PluginEditor.h"
 
@@ -109,43 +110,78 @@ void EnveLightAudioProcessor::setChannelMute (int channel, bool state)
     channelMute[static_cast<size_t> (channel - 1)].store (state);
 }
 
-void EnveLightAudioProcessor::shiftGroupStatesAfterRemoval (int removedIndex)
+void EnveLightAudioProcessor::reconcileGroupMixStates()
 {
-    if (removedIndex < 0 || removedIndex >= numGroups)
+    // Group solo/mute are host parameters by slot (g1s/g1m ...). When the group
+    // list changes (removal, pruning, reorder, rename), keep each remaining
+    // group's state attached to its name and clear slots for new groups and
+    // slots beyond the group list. Host automation on slot IDs stays slot-based.
+    std::vector<juce::String> newOrder;
+    const auto names = patch.getGroupNames();
+    newOrder.reserve (static_cast<size_t> (names.size()));
+
+    for (const auto& name : names)
+        newOrder.push_back (name);
+
+    if (newOrder == groupMixOrder)
         return;
 
-    // Group solo/mute are host parameters by slot (g1s/g1m ...). When a group is
-    // removed the following groups move up one slot, so move the current values
-    // with them and clear the freed slot. This prevents a spontaneous state jump.
-    // Existing host automation on slot IDs is still slot-based by design.
-    auto moveParam = [this] (int fromSlot, int toSlot, bool solo)
+    std::array<bool, numGroups> oldSolo {};
+    std::array<bool, numGroups> oldMute {};
+
+    for (int slot = 0; slot < numGroups; ++slot)
     {
-        const auto paramId = "g" + juce::String (toSlot) + (solo ? "s" : "m");
-        const auto value = solo ? groupSoloParams[static_cast<size_t> (fromSlot - 1)]->load()
-                                : groupMuteParams[static_cast<size_t> (fromSlot - 1)]->load();
+        if (auto* param = groupSoloParams[static_cast<size_t> (slot)])
+            oldSolo[static_cast<size_t> (slot)] = param->load() >= 0.5f;
 
-        if (auto* param = parameters.getParameter (paramId))
-            param->setValueNotifyingHost (param->convertTo0to1 (value));
-    };
-
-    const auto lastUsedSlot = juce::jmin (numGroups, static_cast<int> (patch.getGroups().size()) + 1);
-
-    for (int slot = removedIndex + 1; slot < lastUsedSlot; ++slot)
-    {
-        moveParam (slot + 1, slot, true);
-        moveParam (slot + 1, slot, false);
+        if (auto* param = groupMuteParams[static_cast<size_t> (slot)])
+            oldMute[static_cast<size_t> (slot)] = param->load() >= 0.5f;
     }
 
-    if (lastUsedSlot >= 1 && lastUsedSlot <= numGroups)
+    const auto previousSlots = GroupSlotMap::mapPreviousSlots (groupMixOrder, newOrder);
+
+    for (int slot = 0; slot < numGroups; ++slot)
     {
-        for (const bool solo : { true, false })
+        const auto previous = previousSlots[static_cast<size_t> (slot)];
+        const auto solo = previous >= 0
+                            ? oldSolo[static_cast<size_t> (previous)]
+                            : false;
+        const auto mute = previous >= 0
+                            ? oldMute[static_cast<size_t> (previous)]
+                            : false;
+
+        const auto setParam = [this, slot, solo, mute] (bool isSolo)
         {
-            const auto paramId = "g" + juce::String (lastUsedSlot) + (solo ? "s" : "m");
+            const auto* current = isSolo ? groupSoloParams[static_cast<size_t> (slot)]
+                                         : groupMuteParams[static_cast<size_t> (slot)];
+
+            if (current == nullptr || (current->load() >= 0.5f) == (isSolo ? solo : mute))
+                return;
+
+            const auto paramId = "g" + juce::String (slot + 1) + (isSolo ? "s" : "m");
 
             if (auto* param = parameters.getParameter (paramId))
-                param->setValueNotifyingHost (0.0f);
-        }
+                param->setValueNotifyingHost (
+                    param->convertTo0to1 ((isSolo ? solo : mute) ? 1.0f : 0.0f));
+        };
+
+        setParam (true);
+        setParam (false);
     }
+
+    groupMixOrder = std::move (newOrder);
+}
+
+void EnveLightAudioProcessor::resetGroupMixOrder()
+{
+    // Adopt the loaded group list without touching the state that came with
+    // the serialized parameters.
+    groupMixOrder.clear();
+    const auto names = patch.getGroupNames();
+    groupMixOrder.reserve (static_cast<size_t> (names.size()));
+
+    for (const auto& name : names)
+        groupMixOrder.push_back (name);
 }
 
 void EnveLightAudioProcessor::resetGroupMixStates()
@@ -205,6 +241,7 @@ void EnveLightAudioProcessor::syncChannelPerformance()
 
 void EnveLightAudioProcessor::patchChanged()
 {
+    reconcileGroupMixStates();
     refreshGroupMapping();
     syncChannelPerformance();
     triggerAsyncUpdate();
@@ -277,6 +314,8 @@ void EnveLightAudioProcessor::setStateInformation (const void* data, int sizeInB
         {
             parameters.replaceState (juce::ValueTree::fromXml (*xmlState));
             patch.fromValueTree (parameters.state.getChildWithName ("Patch"));
+            // The loaded parameters already belong to the loaded group list.
+            resetGroupMixOrder();
             patchChanged();
         }
     }
