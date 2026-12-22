@@ -40,7 +40,7 @@ also available in the repository at
 - **Tidier, clearer interface:** Dark red UI, resizable/scrollable window, cleaner patch workflow, clearer brightness bars with level guides, and “Hide unpatched” for large setups.
 - **Easier DAW assignment:** Patch names are carried into the host as readable parameter names (e.g. `Front: Key light`, `Front: Solo`, `Front: Mute`) instead of generic channel numbers, which makes automation and MIDI/controller mapping much easier to find in Ableton Live and other DAWs.
 - **Stronger patch editing:** Range-based patching (`12-19`, `12,14,20-22`), fixture/group pickers, colour editor, per-group master dimmer, import/export, and safe delete-all.
-- **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-reconnect after USB loss, blackout only when connected, and patch data saved with the DAW project.
+- **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-connect when a compatible interface is found (and auto-reconnect after USB loss), blackout only when connected, and patch data saved with the DAW project.
 
 ## Compatibility
 
