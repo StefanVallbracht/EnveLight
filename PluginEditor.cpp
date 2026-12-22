@@ -432,7 +432,9 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
                 ? "No connection. Waiting for a compatible device to connect automatically."
                 : "No connection. Connect a USB DMX Pro compatible device and retry.";
         else if (deviceCount == 1)
-            consoleText = "No connection. Found a compatible device - click Connect.";
+            consoleText = usb.isAutoReconnectArmed()
+                ? "No connection. Found a device; waiting for a compatible DMX interface."
+                : "No connection. Found a compatible device - click Connect.";
         else
             consoleText = "No connection. Found " + juce::String (deviceCount)
                         + " devices; disconnect all but one.";

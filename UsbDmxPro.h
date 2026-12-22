@@ -24,8 +24,9 @@ public:
     {
         myDmx.fill (0);
         blackoutDmx.fill (0);
-        refreshDeviceCount();
-        startTimer (1000);
+        // Arm auto-connect from startup: connect immediately if a compatible
+        // interface is already present, otherwise keep polling once a second.
+        connect();
     }
 
     ~UsbDmxPro() override

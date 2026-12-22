@@ -97,11 +97,12 @@ The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
 The **Patches** menu on the right. A single
 **Connect** button both connects and disconnects the DMX interface; it turns
-green and reads **Connected** while the device is open. If the interface is
-unplugged it is released after a few failed frames and reconnects automatically
-once the device is back. A manual disconnect stays disconnected until
-**Connect** is clicked again. Blackout is only available while connected and is
-released on disconnect.
+green and reads **Connected** while the device is open. EnveLight connects
+automatically on startup as soon as a single compatible interface is found,
+and keeps polling until one is plugged in. If the interface is unplugged it is
+released after a few failed frames and reconnects automatically once the device
+is back. A manual disconnect stays disconnected until **Connect** is clicked
+again. Blackout is only available while connected and is released on disconnect.
 
 - Fixture groups flow first on the canvas and use the same responsive column
   count as the free-channel grid, so wide groups can span a full row. Ungrouped
