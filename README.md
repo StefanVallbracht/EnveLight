@@ -16,7 +16,9 @@ by Saling To Mars, maintained by **airman**. It keeps the original GPLv3 licensi
 and attribution, but turns the original “512 DMX channels as parameters” idea into
 a much more practical lighting workflow.
 
-![EnveLight GUI](Resources/EnveLight-screenshot.png)
+![EnveLight GUI Groups](Resources/EnveLight-screenshot.png)
+
+![EnveLight GUI Channels](Resources/EnveLight-screenshot-Channels.png)
 
 ## Download
 
