@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "ColourEditorDialog.h"
 #include "FixtureCanvas.h"
@@ -23,6 +24,8 @@ public:
 
     void paint (juce::Graphics& g) override;
     void resized() override;
+    void mouseMove (const juce::MouseEvent& event) override;
+    void mouseExit (const juce::MouseEvent& event) override;
 
 private:
     void changeListenerCallback (juce::ChangeBroadcaster* source) override;
@@ -77,6 +80,10 @@ private:
     bool lastAutoReconnectArmed = false;
     int lastDeviceCount = -1;
     int lastPatchChannel = 1;
+    int hoveredTitleGlyph = -1;
+    double lastConnectionCheckMs = 0.0;
+
+    GuiParams::TitleLayout titleLayout;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
 

@@ -4,6 +4,8 @@
 
 #include <cmath>
 #include <algorithm>
+#include <cstdint>
+#include <random>
 #include <vector>
 
 #include "ColourUtils.h"
@@ -66,6 +68,29 @@ public:
     juce::Font fontSmall { juce::FontOptions { 11.0f } };
     juce::Font fontConsole { juce::FontOptions { "Consolas", 14.0f, juce::Font::plain } };
 
+    struct TitleGlyph
+    {
+        juce::String character;
+        juce::Path path;
+        juce::Rectangle<float> bounds;
+        juce::Colour baseColour = juce::Colours::white;
+        juce::Colour displayColour = juce::Colours::white;
+        juce::Colour fromColour = juce::Colours::white;
+        juce::Colour toColour = juce::Colours::white;
+        double animStartMs = 0.0;
+        bool animating = false;
+    };
+
+    struct TitleLayout
+    {
+        juce::String text;
+        juce::Rectangle<int> area;
+        float fontHeight = 0.0f;
+        juce::Font font { juce::FontOptions { 40.0f } };
+        std::vector<TitleGlyph> glyphs;
+        bool valid() const noexcept { return ! glyphs.empty(); }
+    };
+
     juce::Colour faceColour (int colourId) const
     {
         return pluginFaceColours[juce::jlimit (0, NUMBER_COLORS - 1, colourId)];
@@ -77,9 +102,18 @@ public:
         g.fillRoundedRectangle (area.toFloat(), static_cast<float> (padding));
     }
 
-    void drawTitle (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& text) const
+    void ensureTitleLayout (TitleLayout& layout, juce::Rectangle<int> area,
+                            const juce::String& text) const
     {
-        if (text.isEmpty())
+        if (layout.text == text && layout.area == area && layout.valid())
+            return;
+
+        auto previous = layout;
+        layout = {};
+        layout.text = text;
+        layout.area = area;
+
+        if (text.isEmpty() || area.isEmpty())
             return;
 
         auto titleFont = fontTitle;
@@ -89,7 +123,6 @@ public:
             return juce::GlyphArrangement::getStringWidth (titleFont, value);
         };
 
-        // A half space between the letters, but not around the word space.
         auto tracking = stringWidth (" ") * 0.5f;
         auto totalWidth = 0.0f;
         int gapCount = 0;
@@ -115,9 +148,8 @@ public:
             titleFont = titleFont.withHeight (titleFont.getHeight() * scale);
             tracking *= scale;
 
-            // Re-measure with the reduced font so the centring below uses the
-            // real width instead of the scaled estimate.
             totalWidth = 0.0f;
+            gapCount = 0;
 
             for (int index = 0; index < text.length(); ++index)
             {
@@ -126,82 +158,76 @@ public:
                 if (index + 1 < text.length()
                     && text[index] != ' ' && text[index + 1] != ' ')
                 {
-                    totalWidth += tracking;
+                    ++gapCount;
                 }
             }
+
+            totalWidth += tracking * static_cast<float> (gapCount);
         }
 
-        // Keep the wordmark centred in the title area, also when the window is
-        // wider than the text itself.
-        const auto contentX = static_cast<float> (area.getX())
-                            + juce::jmax (0.0f, availableWidth - totalWidth) * 0.5f;
-
-        const auto lineScale = titleFont.getHeight()
-                             / juce::jmax (1.0f, fontTitle.getHeight());
-
-        const auto baseline = static_cast<float> (area.getCentreY())
-                            + (titleFont.getAscent() - titleFont.getDescent()) * 0.5f;
-
         const auto hexes = PatchData::getColourHexes();
+        juce::Array<int> colourOrder;
+        for (int index = 1; index < static_cast<int> (hexes.size()); ++index)
+            colourOrder.add (index);
 
-        // The title cycles through the palette with a fresh random order every
-        // time the plugin is loaded.
-        static const juce::Array<int> colourOrder = []
-        {
-            juce::Array<int> order;
-            const auto count = PatchData::getColourHexes().size();
+        auto& rng = juce::Random::getSystemRandom();
+        for (int index = colourOrder.size() - 1; index > 0; --index)
+            colourOrder.swap (index, rng.nextInt (index + 1));
 
-            for (int index = 1; index < count; ++index)
-                order.add (index);
+        const auto contentX = static_cast<float> (area.getCentreX()) - totalWidth * 0.5f;
+        const auto baseline = static_cast<float> (area.getCentreY())
+                              + titleFont.getAscent() * 0.45f;
 
-            auto& random = juce::Random::getSystemRandom();
+        layout.font = titleFont;
+        layout.fontHeight = titleFont.getHeight();
 
-            for (int index = order.size(); --index > 0;)
-                order.swap (index, random.nextInt (index + 1));
-
-            return order;
-        }();
-
-        struct Glyph
-        {
-            juce::String character;
-            float x = 0.0f;
-            float advance = 0.0f;
-            juce::Colour colour = juce::Colours::white;
-            juce::Path path;
-        };
-
-        juce::Array<Glyph> glyphs;
-        int colourIndex = 0;
+        auto colourIndex = 0;
         auto x = contentX;
 
         for (int index = 0; index < text.length(); ++index)
         {
-            Glyph glyph;
+            TitleGlyph glyph;
             glyph.character = juce::String::charToString (text[index]);
-            glyph.x = x;
-            glyph.advance = stringWidth (glyph.character);
+            const auto advance = stringWidth (glyph.character);
 
             if (glyph.character != " ")
             {
                 juce::GlyphArrangement arrangement;
                 arrangement.addLineOfText (titleFont, glyph.character, x, baseline);
                 arrangement.createPath (glyph.path);
+                glyph.bounds = glyph.path.getBounds();
 
                 if (! colourOrder.isEmpty())
                 {
-                    // Skip the empty "None" entry at index 0.
                     const auto paletteIndex = colourOrder[colourIndex % colourOrder.size()];
-                    glyph.colour = ColourUtils::fromHex (hexes[paletteIndex],
-                                                         juce::Colours::white);
+                    glyph.baseColour = ColourUtils::fromHex (hexes[static_cast<size_t> (paletteIndex)],
+                                                             juce::Colours::white);
+                }
+
+                glyph.displayColour = glyph.baseColour;
+                glyph.fromColour = glyph.baseColour;
+                glyph.toColour = glyph.baseColour;
+
+                if (index < static_cast<int> (previous.glyphs.size()))
+                {
+                    const auto& oldGlyph = previous.glyphs[static_cast<size_t> (index)];
+                    if (oldGlyph.character == glyph.character)
+                    {
+                        glyph.baseColour = oldGlyph.baseColour;
+                        glyph.displayColour = oldGlyph.displayColour;
+                        glyph.fromColour = oldGlyph.fromColour;
+                        glyph.toColour = oldGlyph.toColour;
+                        glyph.animStartMs = oldGlyph.animStartMs;
+                        glyph.animating = oldGlyph.animating;
+                    }
                 }
 
                 ++colourIndex;
             }
 
-            glyphs.add (glyph);
+            layout.glyphs.push_back (std::move (glyph));
 
-            x += glyph.advance;
+            x += advance;
 
             if (index + 1 < text.length()
                 && text[index] != ' ' && text[index + 1] != ' ')
@@ -209,192 +235,164 @@ public:
                 x += tracking;
             }
         }
-
-        const Glyph* gGlyph = nullptr;
-        const Glyph* nGlyph = nullptr;
-
-        for (const auto& glyph : glyphs)
+    }
+    int hitTestTitleGlyph (const TitleLayout& layout, juce::Point<float> point) const
+    {
+        for (int index = 0; index < static_cast<int> (layout.glyphs.size()); ++index)
         {
-            if (glyph.character == "g" && gGlyph == nullptr)
-                gGlyph = &glyph;
-            else if (glyph.character == "n" && nGlyph == nullptr)
-                nGlyph = &glyph;
-        }
+            const auto& glyph = layout.glyphs[static_cast<size_t> (index)];
 
-        // The descender of the g is continued as a straight line that runs left
-        // to the front of the whole wordmark, fading in until the middle of the
-        // n. It is drawn before the letters so the g (outline and fill) covers
-        // the join, which keeps the transition free of any seam, gap or contour
-        // kink.
-        if (gGlyph != nullptr && ! gGlyph->path.isEmpty())
-        {
-            const auto gBounds = gGlyph->path.getBounds();
-            const auto bottomY = gBounds.getBottom();
-
-            juce::Array<juce::Line<float>> segments;
-
-            juce::PathFlatteningIterator iterator (gGlyph->path);
-
-            while (iterator.next())
-                segments.add ({ iterator.x1, iterator.y1, iterator.x2, iterator.y2 });
-
-            // Centre of the flat bottom of the descender: the straight line
-            // plugs in there, so its colour covers the glyph outline.
-            auto bottomLeft = 1.0e9f;
-            auto bottomRight = -1.0e9f;
-
-            for (const auto& segment : segments)
-            {
-                for (const auto y : { segment.getStartY(), segment.getEndY() })
-                {
-                    if (y >= bottomY - 0.75f * lineScale)
-                    {
-                        bottomLeft = juce::jmin (bottomLeft,
-                                                 juce::jmin (segment.getStartX(),
-                                                             segment.getEndX()));
-                        bottomRight = juce::jmax (bottomRight,
-                                                  juce::jmax (segment.getStartX(),
-                                                              segment.getEndX()));
-                    }
-                }
-            }
-
-            const auto joinX = (bottomRight > bottomLeft)
-                                 ? (bottomLeft + bottomRight) * 0.5f
-                                 : gBounds.getCentreX();
-
-            // Vertical slice through that point: the lowest two crossings are
-            // the bottom stroke, giving its position and thickness.
-            std::vector<float> crossings;
-
-            for (const auto& segment : segments)
-            {
-                const auto x1 = segment.getStartX();
-                const auto x2 = segment.getEndX();
-
-                if (joinX < juce::jmin (x1, x2) - 0.01f
-                    || joinX > juce::jmax (x1, x2) + 0.01f)
-                {
-                    continue;
-                }
-
-                const auto dx = x2 - x1;
-
-                if (std::abs (dx) < 1.0e-4f)
-                {
-                    crossings.push_back (segment.getStartY());
-                    crossings.push_back (segment.getEndY());
-                }
-                else
-                {
-                    const auto amount = (joinX - x1) / dx;
-                    crossings.push_back (segment.getStartY()
-                                         + (segment.getEndY() - segment.getStartY())
-                                               * amount);
-                }
-            }
-
-            std::sort (crossings.begin(), crossings.end());
-
-            auto bottomEdge = bottomY;
-            auto strokeThickness = 0.09f * titleFont.getHeight();
-
-            if (! crossings.empty())
-            {
-                bottomEdge = crossings.back();
-
-                for (auto index = static_cast<int> (crossings.size()) - 2;
-                     index >= 0; --index)
-                {
-                    if (crossings[static_cast<size_t> (index)] < bottomEdge - 0.5f)
-                    {
-                        strokeThickness = bottomEdge - crossings[static_cast<size_t> (index)];
-                        break;
-                    }
-                }
-            }
-
-            if (strokeThickness < lineScale)
-                strokeThickness = 0.09f * titleFont.getHeight();
-
-            const auto startX = contentX;
-            auto fadeEndX = startX + 6.0f * lineScale;
-
-            if (nGlyph != nullptr && ! nGlyph->path.isEmpty())
-                fadeEndX = nGlyph->path.getBounds().getCentreX();
-            else if (nGlyph != nullptr)
-                fadeEndX = nGlyph->x + nGlyph->advance * 0.5f;
-
-            fadeEndX = juce::jmax (fadeEndX, startX + 2.0f * lineScale);
-
-            const auto length = joinX - startX;
-
-            if (length > 4.0f * lineScale && fadeEndX > startX)
-            {
-                auto makeUnderlineGradient = [startX, fadeEndX] (juce::Colour colour)
-                {
-                    return juce::ColourGradient (colour.withAlpha (0.0f), startX, 0.0f,
-                                                 colour.withAlpha (1.0f), fadeEndX, 0.0f,
-                                                 false);
-                };
-
-                // The outline stays fully transparent well past the set-in
-                // point, so the start of the line is colour only - no visible
-                // white contour where it begins.
-                auto makeOutlineGradient = [startX, fadeEndX] (juce::Colour colour)
-                {
-                    juce::ColourGradient gradient (colour.withAlpha (0.0f), startX, 0.0f,
-                                                   colour.withAlpha (1.0f), fadeEndX, 0.0f,
-                                                   false);
-                    gradient.addColour (0.55, colour.withAlpha (0.0f));
-                    return gradient;
-                };
-
-                const auto coreTop = bottomEdge - strokeThickness;
-                const auto coreBottom = bottomEdge;
-                const auto outline = lineScale;
-
-                // Run a little into the letter; the g is painted afterwards and
-                // covers the overlap.
-                const auto endX = joinX + strokeThickness;
-
-                // Open outline: top and bottom bands only, so no white cap is
-                // left at the start and the bands end under the g.
-                if (endX > startX)
-                {
-                    juce::Path outlinePath;
-                    outlinePath.addRectangle (juce::Rectangle<float> (
-                        startX, coreTop - outline, endX - startX, outline));
-                    outlinePath.addRectangle (juce::Rectangle<float> (
-                        startX, coreBottom, endX - startX, outline));
-
-                    g.setGradientFill (makeOutlineGradient (juce::Colours::white));
-                    g.fillPath (outlinePath);
-                }
-
-                g.setGradientFill (makeUnderlineGradient (gGlyph->colour));
-                g.fillRect (juce::Rectangle<float> (startX, coreTop,
-                                                    endX - startX, strokeThickness));
-            }
-        }
-
-        for (const auto& glyph : glyphs)
-        {
-            if (glyph.character == " ")
+            if (glyph.character == " " || glyph.path.isEmpty())
                 continue;
 
-            // A 2 point stroke leaves a 1 point outline around the filled
-            // glyph, independent of the font size.
+            if (glyph.bounds.expanded (2.0f).contains (point) && glyph.path.contains (point))
+                return index;
+        }
+
+        return -1;
+    }
+
+    juce::Colour pickDifferentTitleColour (juce::Colour current) const
+    {
+        const auto hexes = PatchData::getColourHexes();
+        juce::Array<juce::Colour> palette;
+
+        for (int index = 1; index < static_cast<int> (hexes.size()); ++index)
+        {
+            const auto c = ColourUtils::fromHex (hexes[static_cast<size_t> (index)],
+                                                 juce::Colours::white);
+            if (c != current)
+                palette.add (c);
+        }
+
+        if (palette.isEmpty())
+            return current;
+
+        auto& rng = juce::Random::getSystemRandom();
+        return palette[rng.nextInt (palette.size())];
+    }
+
+    bool startTitleGlyphHover (TitleLayout& layout, int glyphIndex, double nowMs) const
+    {
+        if (glyphIndex < 0 || glyphIndex >= static_cast<int> (layout.glyphs.size()))
+            return false;
+
+        auto& glyph = layout.glyphs[static_cast<size_t> (glyphIndex)];
+        if (glyph.character == " " || glyph.path.isEmpty())
+            return false;
+
+        glyph.fromColour = glyph.displayColour;
+        glyph.toColour = pickDifferentTitleColour (glyph.displayColour);
+        glyph.animStartMs = nowMs;
+        glyph.animating = true;
+        return true;
+    }
+
+    bool updateTitleAnimations (TitleLayout& layout, double nowMs) const
+    {
+        bool anyAnimating = false;
+
+        for (auto& glyph : layout.glyphs)
+        {
+            if (! glyph.animating)
+                continue;
+
+            const auto t = juce::jlimit (0.0, 1.0, (nowMs - glyph.animStartMs) / 500.0);
+            glyph.displayColour = glyph.fromColour.interpolatedWith (glyph.toColour,
+                                                                     static_cast<float> (t));
+
+            if (t >= 1.0)
+            {
+                glyph.displayColour = glyph.toColour;
+                glyph.animating = false;
+            }
+            else
+            {
+                anyAnimating = true;
+            }
+        }
+
+        return anyAnimating;
+    }
+
+    void drawTitle (juce::Graphics& g, const TitleLayout& layout) const
+    {
+        if (! layout.valid())
+            return;
+
+        const auto area = layout.area.toFloat();
+        const auto vp = juce::Point<float> (area.getCentreX(), area.getY() + area.getHeight() * 0.10f);
+        const auto scaleRef = juce::jmax (1.0f, layout.fontHeight);
+        const auto steps = 18;
+
+        for (int i = steps; i >= 1; --i)
+        {
+            const auto t = static_cast<float> (i) / static_cast<float> (steps);
+            auto fade = 1.0f;
+            const auto fadeStart = 0.50f;
+            if (t > (1.0f - fadeStart))
+            {
+                fade = 1.0f - ((t - (1.0f - fadeStart)) / fadeStart);
+                fade = std::pow (juce::jmax (0.0f, fade), 1.2f);
+            }
+
+            const auto opacity = 0.075f * (1.0f - t * 0.65f) * fade;
+            if (opacity <= 0.001f)
+                continue;
+
+            for (const auto& glyph : layout.glyphs)
+            {
+                if (glyph.character == " " || glyph.path.isEmpty())
+                    continue;
+
+                const auto bounds = glyph.bounds;
+                const auto cx = bounds.getCentreX();
+                const auto cy = bounds.getCentreY();
+                const auto ox = (vp.x - cx) * 0.006f * static_cast<float> (i);
+                const auto oy = (vp.y - cy) * 0.020f * static_cast<float> (i);
+                const auto s = 1.06f + 0.014f * static_cast<float> (i);
+
+                auto transform = juce::AffineTransform::translation (-cx, -cy)
+                                     .scaled (s)
+                                     .translated (cx + ox, cy + oy);
+
+                g.setColour (glyph.displayColour.withMultipliedAlpha (opacity));
+                g.fillPath (glyph.path, transform);
+            }
+        }
+
+        for (const auto& glyph : layout.glyphs)
+        {
+            if (glyph.character == " " || glyph.path.isEmpty())
+                continue;
+
+            juce::DropShadow shadow (glyph.displayColour.withAlpha (0.65f),
+                                     juce::roundToInt (juce::jmax (2.0f, scaleRef * 0.05f)),
+                                     {});
+            shadow.drawForPath (g, glyph.path);
+        }
+
+        for (const auto& glyph : layout.glyphs)
+        {
+            if (glyph.character == " " || glyph.path.isEmpty())
+                continue;
+
             g.setColour (juce::Colours::white);
             g.strokePath (glyph.path, juce::PathStrokeType (2.0f,
                                                              juce::PathStrokeType::curved,
                                                              juce::PathStrokeType::rounded));
 
-            g.setColour (glyph.colour);
+            g.setColour (glyph.displayColour);
             g.fillPath (glyph.path);
         }
     }
 
+    void drawTitle (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& text) const
+    {
+        TitleLayout layout;
+        ensureTitleLayout (layout, area, text);
+        drawTitle (g, layout);
+    }
     void drawFooter (juce::Graphics& g, juce::Rectangle<int> area) const
     {
         g.setColour (textColour.withAlpha (0.92f));

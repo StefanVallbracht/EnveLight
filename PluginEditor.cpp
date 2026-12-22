@@ -154,6 +154,21 @@ EnveLightAudioProcessorEditor::~EnveLightAudioProcessorEditor()
 
 void EnveLightAudioProcessorEditor::timerCallback()
 {
+    const auto nowMs = juce::Time::getMillisecondCounterHiRes();
+    const bool animating = gp.updateTitleAnimations (titleLayout, nowMs);
+
+    if (animating)
+        repaint (titleArea);
+
+    if (nowMs - lastConnectionCheckMs < 200.0)
+    {
+        if (! animating)
+            startTimerHz (5);
+        return;
+    }
+
+    lastConnectionCheckMs = nowMs;
+
     auto& usb = processor.getUsbDmxPro();
     const auto connected = usb.isConnected();
     const auto connectionLost = usb.hasConnectionLost();
@@ -165,6 +180,8 @@ void EnveLightAudioProcessorEditor::timerCallback()
         && autoReconnectArmed == lastAutoReconnectArmed
         && deviceCount == lastDeviceCount)
     {
+        if (! animating)
+            startTimerHz (5);
         return;
     }
 
@@ -174,6 +191,9 @@ void EnveLightAudioProcessorEditor::timerCallback()
     lastDeviceCount = deviceCount;
     updateConnectionStatus();
     repaint();
+
+    if (! animating)
+        startTimerHz (5);
 }
 
 void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
@@ -198,7 +218,8 @@ void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawRoundedRectangle (consoleArea.toFloat(), 4.0f, 1.0f);
     }
 
-    gp.drawTitle (g, titleArea.reduced (14, 0), "EnveLight 2");
+    gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
+    gp.drawTitle (g, titleLayout);
     gp.drawConsoleText (g, consoleArea, consoleText);
     gp.drawFooter (g, footerArea.reduced (14, 0));
 }
@@ -211,6 +232,8 @@ void EnveLightAudioProcessorEditor::resized()
     constexpr int controlHeight = 33;
 
     titleArea = area.removeFromTop (76);
+    gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
+    hoveredTitleGlyph = -1;
     toolbarArea = area.removeFromTop (narrow ? 104 : 88);
     footerArea = area.removeFromBottom (34);
 
@@ -446,6 +469,32 @@ void EnveLightAudioProcessorEditor::editGroupColour (const juce::String& groupNa
                             (getHeight() - bounds.getHeight()) / 2);
     colourDialog.setBounds (bounds);
     colourDialog.toFront (true);
+}
+
+void EnveLightAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
+{
+    gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
+
+    const auto glyphIndex = gp.hitTestTitleGlyph (titleLayout, event.position);
+
+    if (glyphIndex == hoveredTitleGlyph)
+        return;
+
+    hoveredTitleGlyph = glyphIndex;
+
+    if (glyphIndex < 0)
+        return;
+
+    if (gp.startTitleGlyphHover (titleLayout, glyphIndex, juce::Time::getMillisecondCounterHiRes()))
+    {
+        startTimerHz (60);
+        repaint (titleArea);
+    }
+}
+
+void EnveLightAudioProcessorEditor::mouseExit (const juce::MouseEvent&)
+{
+    hoveredTitleGlyph = -1;
 }
 
 void EnveLightAudioProcessorEditor::showColourDialog (
