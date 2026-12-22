@@ -86,6 +86,7 @@ public:
         juce::String text;
         juce::Rectangle<int> area;
         float fontHeight = 0.0f;
+        const juce::Typeface* baseTypeface = nullptr;
         juce::Font font { juce::FontOptions { 40.0f } };
         std::vector<TitleGlyph> glyphs;
         bool valid() const noexcept { return ! glyphs.empty(); }
@@ -105,7 +106,8 @@ public:
     void ensureTitleLayout (TitleLayout& layout, juce::Rectangle<int> area,
                             const juce::String& text) const
     {
-        if (layout.text == text && layout.area == area && layout.valid())
+        if (layout.text == text && layout.area == area && layout.valid()
+            && layout.baseTypeface == fontTitle.getTypefacePtr())
             return;
 
         auto previous = layout;
@@ -180,6 +182,7 @@ public:
 
         layout.font = titleFont;
         layout.fontHeight = titleFont.getHeight();
+        layout.baseTypeface = fontTitle.getTypefacePtr();
 
         auto colourIndex = 0;
         auto x = contentX;
