@@ -18,6 +18,7 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
     slider.setPopupDisplayEnabled (true, false, nullptr);
     // Touchpad and mouse wheel should not change a DMX level by accident.
     slider.setScrollWheelEnabled (false);
+    slider.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
     addAndMakeVisible (slider);
 
     sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -37,6 +38,9 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
     muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd34b4b));
     muteButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcfd8d8));
     muteButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+
+    soloButton.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    muteButton.setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     addAndMakeVisible (soloButton);
     addAndMakeVisible (muteButton);
@@ -178,4 +182,15 @@ void ChannelStrip::mouseDown (const juce::MouseEvent& event)
 {
     if (event.y < titleHeight && onOpenPatch != nullptr)
         onOpenPatch (channel);
+}
+
+void ChannelStrip::mouseMove (const juce::MouseEvent& event)
+{
+    setMouseCursor (event.y < titleHeight ? juce::MouseCursor::PointingHandCursor
+                                          : juce::MouseCursor::NormalCursor);
+}
+
+void ChannelStrip::mouseExit (const juce::MouseEvent&)
+{
+    setMouseCursor (juce::MouseCursor::NormalCursor);
 }

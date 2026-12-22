@@ -50,6 +50,7 @@ private:
     GuiParams gp;
     MyLookAndFeel myLookAndFeel;
     juce::Typeface::Ptr airmanTypeface;
+    juce::MouseCursor titleHoverCursor = juce::MouseCursor::NormalCursor;
 
     juce::Viewport viewport;
     FixtureCanvas canvas;

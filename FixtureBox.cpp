@@ -27,6 +27,7 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
     soloButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffe0ae32));
     soloButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcfd8d8));
     soloButton.setColour (juce::TextButton::textColourOnId, juce::Colour (0xff141414));
+    soloButton.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     addAndMakeVisible (soloButton);
 
     muteButton.setClickingTogglesState (true);
@@ -35,6 +36,7 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
     muteButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffd34b4b));
     muteButton.setColour (juce::TextButton::textColourOffId, juce::Colour (0xffcfd8d8));
     muteButton.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+    muteButton.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     addAndMakeVisible (muteButton);
 
     if (slot >= 1 && slot <= PatchData::maxGroups)
@@ -260,10 +262,18 @@ void FixtureBox::mouseDown (const juce::MouseEvent& event)
         onDragStart (*this);
 }
 
+void FixtureBox::mouseMove (const juce::MouseEvent& event)
+{
+    setMouseCursor (event.y < headerHeight ? juce::MouseCursor::PointingHandCursor
+                                           : juce::MouseCursor::NormalCursor);
+}
+
 void FixtureBox::mouseDrag (const juce::MouseEvent& event)
 {
     if (! dragging)
         return;
+
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
 
     const auto delta = event.getScreenPosition() - dragStartScreen;
     auto newBounds = dragStartBounds.translated (delta.x, delta.y);
@@ -280,13 +290,21 @@ void FixtureBox::mouseDrag (const juce::MouseEvent& event)
         onDragMove (event.getScreenPosition());
 }
 
-void FixtureBox::mouseUp (const juce::MouseEvent&)
+void FixtureBox::mouseUp (const juce::MouseEvent& event)
 {
     if (! dragging)
         return;
 
     dragging = false;
+    setMouseCursor (event.y < headerHeight ? juce::MouseCursor::PointingHandCursor
+                                           : juce::MouseCursor::NormalCursor);
 
     if (onDragEnd != nullptr)
         onDragEnd (*this);
+}
+
+void FixtureBox::mouseExit (const juce::MouseEvent&)
+{
+    if (! dragging)
+        setMouseCursor (juce::MouseCursor::NormalCursor);
 }

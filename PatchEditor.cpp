@@ -30,6 +30,7 @@ namespace
         box.setColour (juce::ComboBox::textColourId, juce::Colours::white);
         box.setColour (juce::ComboBox::outlineColourId, juce::Colours::white.withAlpha (0.2f));
         box.setColour (juce::ComboBox::arrowColourId, juce::Colours::white.withAlpha (0.7f));
+        box.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
 
     juce::String describeChannelList (const std::vector<int>& channels)
@@ -209,6 +210,16 @@ PatchEditor::PatchEditor (PatchData& patchData,
     clearButton.setTooltip ("Clear all fields (then Apply to save)");
     cancelButton.setTooltip ("Discard changes and close");
     applyButton.setTooltip ("Save this channel's patch and close");
+
+    for (juce::Button* button : { static_cast<juce::Button*> (&colourButton),
+                                  static_cast<juce::Button*> (&masterButton),
+                                  static_cast<juce::Button*> (&ignoreForLiveBackgroundButton),
+                                  static_cast<juce::Button*> (&clearButton),
+                                  static_cast<juce::Button*> (&cancelButton),
+                                  static_cast<juce::Button*> (&applyButton),
+                                  static_cast<juce::Button*> (&previousButton),
+                                  static_cast<juce::Button*> (&nextButton) })
+        button->setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
     for (auto* button : { &clearButton, &cancelButton, &applyButton,
                           &previousButton, &nextButton })
@@ -441,9 +452,23 @@ void PatchEditor::mouseDown (const juce::MouseEvent& event)
         dragger.startDraggingComponent (this, event);
 }
 
+void PatchEditor::mouseMove (const juce::MouseEvent& event)
+{
+    const auto inDragHeader = event.y < 34
+        && ! previousButton.getBounds().contains (event.position.toInt())
+        && ! nextButton.getBounds().contains (event.position.toInt());
+    setMouseCursor (inDragHeader ? juce::MouseCursor::DraggingHandCursor
+                                 : juce::MouseCursor::NormalCursor);
+}
+
 void PatchEditor::mouseDrag (const juce::MouseEvent& event)
 {
     dragger.dragComponent (this, event, &constrainer);
+}
+
+void PatchEditor::mouseExit (const juce::MouseEvent&)
+{
+    setMouseCursor (juce::MouseCursor::NormalCursor);
 }
 
 std::vector<int> PatchEditor::getTargetChannels() const

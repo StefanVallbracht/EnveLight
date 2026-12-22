@@ -4,6 +4,57 @@
 
 #include "ColourUtils.h"
 
+namespace
+{
+juce::MouseCursor makeFlashlightCursor()
+{
+    auto image = juce::Image (juce::Image::ARGB, 32, 32, true);
+    juce::Graphics g (image);
+
+    // Same silhouette as Garage-Lights/flashlight-svgrepo-com.svg.
+    // Slightly narrowed grip (perpendicular to the flashlight axis) and a round button.
+    const auto slim = juce::AffineTransform::rotation (0.837758f, 10.0f, 10.0f) // 48 deg
+                          .scaled (1.0f, 0.84f, 10.0f, 10.0f)
+                          .rotated (-0.837758f, 10.0f, 10.0f);
+    const auto toCursor = slim.followedBy (juce::AffineTransform::scale (1.35f, 1.35f)
+                                               .translated (2.5f, 2.5f));
+
+    const auto makePath = [&] (const char* svg)
+    {
+        auto p = juce::Drawable::parseSVGPath (svg);
+        p.applyTransform (toCursor);
+        return p;
+    };
+
+    auto body = makePath (
+        "M17.115 2.884c-1.676-1.676-3.779-2.288-4.449-1.618L9.97 3.962c-.409.41-.766 1.779-.602 3.164l-8.161 8.161c-.484.484-.092 1.66.876 2.629s2.146 1.359 2.629.877l8.161-8.162c1.386.164 2.755-.193 3.164-.601l2.696-2.697c.67-.67.058-2.774-1.618-4.449z");
+    auto lens = makePath (
+        "M14.891 5.108c-1.298-1.297-1.623-3.01-1.508-3.125.115-.116 1.76.277 3.059 1.575 1.298 1.298 1.688 2.946 1.575 3.059-.112.112-1.829-.21-3.126-1.509z");
+
+    juce::Path button;
+    button.addEllipse (8.34f, 9.32f, 1.56f, 1.56f);
+    button.applyTransform (toCursor);
+
+    g.setColour (juce::Colours::white.withAlpha (0.95f));
+    g.fillPath (body);
+
+    g.setColour (juce::Colour (0xff2b0f12));
+    g.fillPath (lens);
+    g.fillPath (button);
+
+    g.setColour (juce::Colours::black.withAlpha (0.9f));
+    g.strokePath (body, juce::PathStrokeType (0.9f));
+    g.strokePath (lens, juce::PathStrokeType (0.6f));
+    g.strokePath (button, juce::PathStrokeType (0.6f));
+
+    // Hotspot at the front/lens side (preview-tuned point 15.7,2.25 in SVG space).
+    auto hotspot = juce::Point<float> (15.7f, 2.25f).transformedBy (toCursor);
+    return juce::MouseCursor (image,
+                              juce::roundToInt (hotspot.x),
+                              juce::roundToInt (hotspot.y));
+}
+}
+
 EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
         EnveLightAudioProcessor& p, juce::AudioProcessorValueTreeState& vts)
     : juce::AudioProcessorEditor (&p),
@@ -30,6 +81,7 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     // inside a 816 px work area and still shows two stacked group boxes
     // (2 * 250 px + gap + canvas margins = 540 px of canvas).
     setSize (960, 750);
+    titleHoverCursor = makeFlashlightCursor();
 
     airmanTypeface = juce::Typeface::createSystemTypefaceFor (BinaryData::airman_ttf,
                                                               BinaryData::airman_ttfSize);
@@ -58,7 +110,10 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
 
     for (auto* button : { &patchButton, &hideUnpatchedButton, &patchesButton,
                           &connectButton, &blackoutButton })
+    {
+        button->setMouseCursor (juce::MouseCursor::PointingHandCursor);
         addAndMakeVisible (button);
+    }
 
     for (auto* button : { &patchButton, &hideUnpatchedButton, &patchesButton,
                           &connectButton })
@@ -476,6 +531,7 @@ void EnveLightAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
     gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
 
     const auto glyphIndex = gp.hitTestTitleGlyph (titleLayout, event.position);
+    setMouseCursor (glyphIndex >= 0 ? titleHoverCursor : juce::MouseCursor::NormalCursor);
 
     if (glyphIndex == hoveredTitleGlyph)
         return;
@@ -495,6 +551,7 @@ void EnveLightAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
 void EnveLightAudioProcessorEditor::mouseExit (const juce::MouseEvent&)
 {
     hoveredTitleGlyph = -1;
+    setMouseCursor (juce::MouseCursor::NormalCursor);
 }
 
 void EnveLightAudioProcessorEditor::showColourDialog (

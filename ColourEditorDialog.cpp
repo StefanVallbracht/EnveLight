@@ -22,6 +22,7 @@ ColourEditorDialog::ColourEditorDialog()
     setAlwaysOnTop (true);
 
     selector.addChangeListener (this);
+    selector.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     addAndMakeVisible (selector);
 
     addAndMakeVisible (hexLabel);
@@ -84,10 +85,11 @@ ColourEditorDialog::ColourEditorDialog()
     cancelButton.setTooltip ("Close without applying");
     okButton.setTooltip ("Apply this colour and close");
 
-    for (auto* button : { &resetButton, &deleteButton, &cancelButton })
+    for (auto* button : { &resetButton, &deleteButton, &cancelButton, &okButton })
     {
         button->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3A0D0D));
         button->setColour (juce::TextButton::textColourOffId, juce::Colour (0xffD8BEBE));
+        button->setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
 
     okButton.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff960019));
@@ -96,6 +98,7 @@ ColourEditorDialog::ColourEditorDialog()
     addChildComponent (liveMixButton);
     liveMixButton.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
     liveMixButton.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xff960019));
+    liveMixButton.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     liveMixButton.setTooltip ("Background follows the channel levels (solo/mute "
                               "included); off uses the colour above.");
 
@@ -226,9 +229,20 @@ void ColourEditorDialog::mouseDown (const juce::MouseEvent& event)
         dragger.startDraggingComponent (this, event);
 }
 
+void ColourEditorDialog::mouseMove (const juce::MouseEvent& event)
+{
+    setMouseCursor (event.y < 34 ? juce::MouseCursor::DraggingHandCursor
+                                 : juce::MouseCursor::NormalCursor);
+}
+
 void ColourEditorDialog::mouseDrag (const juce::MouseEvent& event)
 {
     dragger.dragComponent (this, event, &constrainer);
+}
+
+void ColourEditorDialog::mouseExit (const juce::MouseEvent&)
+{
+    setMouseCursor (juce::MouseCursor::NormalCursor);
 }
 
 void ColourEditorDialog::resized()
