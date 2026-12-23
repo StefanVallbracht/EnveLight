@@ -13,8 +13,9 @@ the standalone app is the lighting desk.
 
 EnveLight is an independent GPLv3 fork of [Garage Lights](https://github.com/spensbot/Garage-Lights)
 by Saling To Mars, maintained by **airman**. It keeps the original GPLv3 licensing
-and attribution, but turns the original “512 DMX channels as parameters” idea into
-a much more practical lighting workflow.
+and attribution and expands the original “512 DMX channels as parameters” idea
+into a complete lighting workflow for live use and to get an overview of the
+fixture statuses.
 
 ![EnveLight GUI Groups](Resources/EnveLight-screenshot.png)
 
@@ -34,12 +35,12 @@ also available in the repository at
 
 [![Latest release](https://img.shields.io/github/v/release/airman/EnveLight?label=Download)](https://github.com/airman/EnveLight/releases/latest)
 
-## Highlights compared to Garage Lights
+## Features
 
-- **Practical fixture groups:** Channels can be organized into fixture/area groups with coloured headers, reorderable layout, per-group Solo/Mute, and a live mixed group background.
-- **Tidier, clearer interface:** Dark red UI, resizable/scrollable window, cleaner patch workflow, clearer brightness bars with level guides, and “Hide unpatched” for large setups.
-- **Easier DAW assignment:** Patch names are carried into the host as readable parameter names (e.g. `Front: Key light`, `Front: Solo`, `Front: Mute`) instead of generic channel numbers, which makes automation and MIDI/controller mapping much easier to find in Ableton Live and other DAWs.
-- **Stronger patch editing:** Range-based patching (`12-19`, `12,14,20-22`), fixture/group pickers, colour editor, per-group master dimmer, import/export, and safe delete-all.
+- **Fixture groups:** Channels can be organized into fixture/area groups with coloured headers, reorderable layout, per-group Solo/Mute, and a live mixed group background.
+- **Clear interface:** Dark red UI, resizable/scrollable window, clean patch workflow, clear brightness bars with level guides, and “Hide unpatched” for large setups.
+- **Readable DAW parameters:** Patch names are carried into the host as readable parameter names (e.g. `Front: Key light`, `Front: Solo`, `Front: Mute`), making automation and MIDI/controller mapping easy to find in Ableton Live and other DAWs.
+- **Flexible patch editing:** Range-based patching (`12-19`, `12,14,20-22`), fixture/group pickers, colour editor, per-group master dimmer, import/export, and safe delete-all.
 - **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-connect when a compatible interface is found (with a picker and remembered choice when several FTDI devices are attached), auto-reconnect after USB loss, blackout only when connected, and patch data saved with the DAW project.
 
 ## Compatibility
@@ -225,8 +226,8 @@ normally. Old patches without the flag load with the exclusion off.
 
 The plugin exposes 576 host parameters: the legacy channel levels `1`..`512`
 plus `g<1..32>s` and `g<1..32>m` for group solo/mute. Their host-visible names
-follow the patch labels, so Ableton Live and other DAWs show the channel names
-instead of `Channel 1`, `Channel 2`, ....
+follow the patch labels, so Ableton Live and other DAWs show readable channel
+names such as `Front: Key light`.
 
 Ableton Live flattens VST3 parameter groups, so EnveLight expresses the fixture
 groups as a text prefix instead: `<group>: <channel label>`. Group solo/mute
