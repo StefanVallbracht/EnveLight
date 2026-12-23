@@ -25,12 +25,10 @@ fixture statuses.
 
 **[Download the latest Windows release](https://github.com/airman/EnveLight/releases/latest)**
 
-The ZIP contains both builds plus the `ftd2xx64.dll` driver and a demo patch
-(`envelight-demo-patch.json`). No building required. Pick the one you need:
-
-- **VST3 plugin** (`EnveLight.vst3`): copy the VST3 bundle into your DAW's VST3 folder. You do not need the standalone executable for this.
-- **Standalone app** (`EnveLight.exe`): run the executable directly without a DAW.
-
+The ZIP contains the ready-to-use **VST3 plugin** and **Standalone app**
+(`EnveLight.vst3`, `EnveLight.exe`, plus `ftd2xx64.dll`) and a demo patch
+(`envelight-demo-patch.json`). No building required.
+Copy the VST3 bundle into your DAW's VST3 folder, or run the standalone exe directly.
 To load the demo patch, use **Patches → Import patch settings...** (the file is
 also available in the repository at
 [Resources/envelight-demo-patch.json](Resources/envelight-demo-patch.json)).
