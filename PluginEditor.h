@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ColourEditorDialog.h"
+#include "DeviceSelectionDialog.h"
 #include "FixtureCanvas.h"
 #include "GuiParams.h"
 #include "PatchEditor.h"
@@ -32,6 +33,8 @@ private:
     void timerCallback() override;
 
     void updateConnectionStatus();
+    void maybeShowDeviceDialog();
+    void syncConnectionTrackers();
     void openPatchEditor (int channel);
     void togglePatchEditor();
     void editGroupColour (const juce::String& groupName);
@@ -63,6 +66,7 @@ private:
 
     PatchEditor patchEditor;
     ColourEditorDialog colourDialog;
+    DeviceSelectionDialog deviceDialog;
 
     // One instance is enough for the whole editor; it forwards to the
     // look-and-feel for the actual drawing.
@@ -79,6 +83,9 @@ private:
     bool lastConnected = false;
     bool lastConnectionLost = false;
     bool lastAutoReconnectArmed = false;
+    bool lastSelectionNeeded = false;
+    juce::String lastSelectedDeviceKey;
+    juce::String lastDeviceSignature;
     int lastDeviceCount = -1;
     int lastPatchChannel = 1;
     int hoveredTitleGlyph = -1;

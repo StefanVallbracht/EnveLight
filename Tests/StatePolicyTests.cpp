@@ -30,19 +30,79 @@ namespace
 
     void testConnectionPolicy()
     {
-        expect (! ConnectionPolicy::canOpenInterface (0), "no device cannot be opened");
-        expect (ConnectionPolicy::canOpenInterface (1), "a single device can be opened");
-        expect (! ConnectionPolicy::canOpenInterface (2), "several devices are not opened");
-        expect (! ConnectionPolicy::canOpenInterface (-1), "negative counts are rejected");
+        using namespace ConnectionPolicy;
 
-        expect (ConnectionPolicy::shouldAutoConnect (true, 1),
-                "armed auto-reconnect connects a single device");
-        expect (! ConnectionPolicy::shouldAutoConnect (false, 1),
-                "manual disconnect stays disconnected");
-        expect (! ConnectionPolicy::shouldAutoConnect (true, 0),
-                "auto-reconnect waits without a device");
-        expect (! ConnectionPolicy::shouldAutoConnect (true, 2),
-                "auto-reconnect ignores ambiguous device counts");
+        const std::vector<DeviceInfo> none;
+        const std::vector<DeviceInfo> single = {
+            { 0, "DMX USB Pro", "EN123456", "1" }
+        };
+        const std::vector<DeviceInfo> multiple = {
+            { 0, "DMX USB Pro", "EN123456", "1" },
+            { 1, "USB Serial Converter", "FT987654", "2" },
+            { 2, "DMXKing ultraDMX Micro", "DK555555", "3" }
+        };
+
+        const auto noSerial = DeviceInfo { 4, "USB Serial Converter", "", "7" };
+        expect (noSerial.getKey() == "location:USB Serial Converter:7",
+                "devices without a serial fall back to description and location");
+        expect (noSerial.getDisplayName().contains ("no serial"),
+                "devices without a serial are labelled in the popup");
+        expect (multiple[2].getKey() == "serial:DK555555",
+                "devices with a serial are keyed by serial number");
+
+        expect (findDeviceIndex (multiple, "serial:DK555555") == 2,
+                "a remembered serial finds the matching device");
+        expect (findDeviceIndex (multiple, "serial:GONE") == -1,
+                "a missing serial does not match another device");
+        expect (findDeviceIndex (multiple, "") == -1,
+                "an empty key never matches");
+
+        const auto idle = decideConnection (multiple, "serial:EN123456", false, false, false);
+        expect (idle.action == DeviceAction::Idle,
+                "manual disconnect stays idle until Connect is clicked");
+
+        const auto noDevices = decideConnection (none, "", true, false, false);
+        expect (noDevices.action == DeviceAction::Wait,
+                "auto-connect waits when no device is present");
+
+        const auto singleAuto = decideConnection (single, "", true, false, false);
+        expect (singleAuto.action == DeviceAction::Connect && singleAuto.deviceIndex == 0,
+                "a single device connects automatically without a popup");
+
+        const auto singlePrompt = decideConnection (single, "", true, true, true);
+        expect (singlePrompt.action == DeviceAction::Connect && singlePrompt.deviceIndex == 0,
+                "a single device connects directly even after a manual disconnect");
+
+        const auto multipleUnknown = decideConnection (multiple, "", true, false, false);
+        expect (multipleUnknown.action == DeviceAction::AskUser
+                    && multipleUnknown.deviceCount == 3,
+                "several devices without a remembered choice ask the user");
+
+        const auto remembered = decideConnection (multiple, "serial:DK555555",
+                                                  true, false, false);
+        expect (remembered.action == DeviceAction::Connect && remembered.deviceIndex == 2,
+                "the remembered device connects automatically");
+
+        const auto rememberedUser = decideConnection (multiple, "serial:DK555555",
+                                                      true, true, false);
+        expect (rememberedUser.action == DeviceAction::Connect
+                    && rememberedUser.deviceIndex == 2,
+                "an explicit Connect reuses the remembered device");
+
+        const auto afterManualDisconnect = decideConnection (multiple, "serial:DK555555",
+                                                             true, true, true);
+        expect (afterManualDisconnect.action == DeviceAction::AskUser,
+                "after a manual disconnect Connect asks again with several devices");
+
+        const auto missingAuto = decideConnection (multiple, "serial:GONE",
+                                                   true, false, false);
+        expect (missingAuto.action == DeviceAction::Wait,
+                "automatic polling waits for the remembered device without popping up");
+
+        const auto missingUser = decideConnection (multiple, "serial:GONE",
+                                                   true, true, false);
+        expect (missingUser.action == DeviceAction::AskUser,
+                "Connect lets the user pick another device when the remembered one is missing");
     }
 
     void testGroupSlotMap()

@@ -39,6 +39,7 @@ target_sources(EnveLight
         PatchData.cpp
         PatchEditor.cpp
         ColourEditorDialog.cpp
+        DeviceSelectionDialog.cpp
         ChannelStrip.cpp
         FixtureBox.cpp
         FixtureCanvas.cpp
@@ -54,6 +55,7 @@ target_sources(EnveLight
         PatchData.h
         PatchEditor.h
         ColourEditorDialog.h
+        DeviceSelectionDialog.h
         ChannelStrip.h
         FixtureBox.h
         FixtureCanvas.h

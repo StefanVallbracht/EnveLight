@@ -40,13 +40,13 @@ also available in the repository at
 - **Tidier, clearer interface:** Dark red UI, resizable/scrollable window, cleaner patch workflow, clearer brightness bars with level guides, and “Hide unpatched” for large setups.
 - **Easier DAW assignment:** Patch names are carried into the host as readable parameter names (e.g. `Front: Key light`, `Front: Solo`, `Front: Mute`) instead of generic channel numbers, which makes automation and MIDI/controller mapping much easier to find in Ableton Live and other DAWs.
 - **Stronger patch editing:** Range-based patching (`12-19`, `12,14,20-22`), fixture/group pickers, colour editor, per-group master dimmer, import/export, and safe delete-all.
-- **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-connect when a compatible interface is found (and auto-reconnect after USB loss), blackout only when connected, and patch data saved with the DAW project.
+- **Reliable day-to-day use:** DMX output over FTDI using the ENTTEC DMX USB Pro widget protocol, auto-connect when a compatible interface is found (with a picker and remembered choice when several FTDI devices are attached), auto-reconnect after USB loss, blackout only when connected, and patch data saved with the DAW project.
 
 ## Compatibility
 
 - Windows 10/11 x64
 - VST3 + Standalone (CMake/JUCE 9 build)
-- FTDI-based interfaces that speak the **ENTTEC DMX USB Pro widget protocol** (original Pro/Pro Mk2 and compatible clones such as DMXKing or Eurolite). The **ENTTEC Open DMX USB is not supported**.
+- FTDI-based interfaces that speak the **ENTTEC DMX USB Pro widget protocol** (original Pro/Pro Mk2 and compatible clones such as DMXKing or Eurolite). The **ENTTEC Open DMX USB is not supported**. EnveLight uses one interface per instance.
 
 > Distributed under the GNU GPLv3: https://www.gnu.org/licenses/gpl-3.0.en.html#header
 
@@ -100,12 +100,18 @@ The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
 the **Patches** menu on the right. A single **Connect** button both connects
 and disconnects the DMX interface; it turns green and reads **Connected** while
-the device is open. EnveLight connects
-automatically on startup as soon as a single compatible interface is found,
-and keeps polling until one is plugged in. If the interface is unplugged it is
-released after a few failed frames and reconnects automatically once the device
-is back. A manual disconnect stays disconnected until **Connect** is clicked
-again. Blackout is only available while connected and is released on disconnect.
+the device is open. EnveLight connects automatically on startup as soon as a
+single compatible interface is found, and keeps polling until one is plugged in.
+If several FTDI devices are attached (including non-DMX USB-serial adapters), a
+popup asks which interface to use; EnveLight remembers that choice by serial
+number and reconnects to it automatically on later starts and after USB loss.
+If the remembered interface is missing while other FTDI devices are present,
+EnveLight waits for it; clicking **Connect** opens the selection popup again.
+If the interface is unplugged it is released after a few failed frames and
+reconnects automatically once the device is back. A manual disconnect stays
+disconnected until **Connect** is clicked again; with several devices attached,
+that next **Connect** opens the selection popup again. Blackout is only
+available while connected and is released on disconnect.
 
 - Fixture groups flow first on the canvas and use the same responsive column
   count as the free-channel grid, so wide groups can span a full row. Ungrouped
@@ -285,7 +291,13 @@ ctest --preset windows-x64-release-tests
   protocol (original Pro/Pro Mk2 and compatible clones). The Open DMX USB is not
   supported.
   Install the FTDI D2XX driver, close other DMX software that may hold the port,
-  and connect only the interface you want to use.
+  and click **Connect** to check the interface list. If several FTDI devices are
+  found, make sure the DMX interface is selected in the popup.
+- **Several FTDI devices are listed**
+  The selection popup lists every device reported by the FTDI driver, including
+  USB-serial adapters that are not DMX interfaces. Pick the interface that speaks
+  the ENTTEC DMX USB Pro protocol; EnveLight remembers it and connects to it
+  automatically.
 - **Patch labels are not restored**
   The patch is part of the plugin state. Make sure the host actually saves and
   reloads plugin state, and not only the DAW project's automation.

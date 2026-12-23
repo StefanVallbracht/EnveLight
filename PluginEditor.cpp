@@ -53,6 +53,16 @@ juce::MouseCursor makeFlashlightCursor()
                               juce::roundToInt (hotspot.x),
                               juce::roundToInt (hotspot.y));
 }
+
+juce::String makeDeviceSignature (const std::vector<ConnectionPolicy::DeviceInfo>& devices)
+{
+    juce::String signature;
+
+    for (const auto& device : devices)
+        signature << device.getKey() << '\n' << device.getDisplayName() << '\n';
+
+    return signature;
+}
 }
 
 EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
@@ -161,11 +171,9 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
             connectAttempt = true;
         }
 
-        lastConnected = usb.isConnected();
-        lastConnectionLost = usb.hasConnectionLost();
-        lastAutoReconnectArmed = usb.isAutoReconnectArmed();
-        lastDeviceCount = usb.getDeviceCount();
+        syncConnectionTrackers();
         updateConnectionStatus();
+        maybeShowDeviceDialog();
         repaint();
     };
     blackoutButton.onClick = [this]
@@ -185,17 +193,14 @@ EnveLightAudioProcessorEditor::EnveLightAudioProcessorEditor (
     addChildComponent (patchEditor);
     addChildComponent (colourDialog);
     colourDialog.setSize (380, 430);
+    addChildComponent (deviceDialog);
 
     processor.getPatchBroadcaster().addChangeListener (this);
 
     canvas.rebuild();
+    syncConnectionTrackers();
     updateConnectionStatus();
-
-    auto& usb = processor.getUsbDmxPro();
-    lastConnected = usb.isConnected();
-    lastConnectionLost = usb.hasConnectionLost();
-    lastAutoReconnectArmed = usb.isAutoReconnectArmed();
-    lastDeviceCount = usb.getDeviceCount();
+    maybeShowDeviceDialog();
 
     startTimerHz (5);
     resized();
@@ -230,12 +235,19 @@ void EnveLightAudioProcessorEditor::timerCallback()
     const auto connectionLost = usb.hasConnectionLost();
     const auto autoReconnectArmed = usb.isAutoReconnectArmed();
     const auto deviceCount = usb.getDeviceCount();
+    const auto selectionNeeded = usb.isSelectionNeeded();
+    const auto selectedDeviceKey = usb.getSelectedDeviceKey();
+    const auto deviceSignature = makeDeviceSignature (usb.getDevices());
 
     if (connected == lastConnected
         && connectionLost == lastConnectionLost
         && autoReconnectArmed == lastAutoReconnectArmed
-        && deviceCount == lastDeviceCount)
+        && deviceCount == lastDeviceCount
+        && selectionNeeded == lastSelectionNeeded
+        && selectedDeviceKey == lastSelectedDeviceKey
+        && deviceSignature == lastDeviceSignature)
     {
+        maybeShowDeviceDialog();
         if (! animating)
             startTimerHz (5);
         return;
@@ -245,7 +257,11 @@ void EnveLightAudioProcessorEditor::timerCallback()
     lastConnectionLost = connectionLost;
     lastAutoReconnectArmed = autoReconnectArmed;
     lastDeviceCount = deviceCount;
+    lastSelectionNeeded = selectionNeeded;
+    lastSelectedDeviceKey = selectedDeviceKey;
+    lastDeviceSignature = deviceSignature;
     updateConnectionStatus();
+    maybeShowDeviceDialog();
     repaint();
 
     if (! animating)
@@ -359,6 +375,7 @@ void EnveLightAudioProcessorEditor::resized()
 
     placeOverlay (patchEditor);
     placeOverlay (colourDialog);
+    placeOverlay (deviceDialog);
 }
 
 void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -371,21 +388,98 @@ void EnveLightAudioProcessorEditor::changeListenerCallback (juce::ChangeBroadcas
     repaint();
 }
 
+void EnveLightAudioProcessorEditor::syncConnectionTrackers()
+{
+    auto& usb = processor.getUsbDmxPro();
+    lastConnected = usb.isConnected();
+    lastConnectionLost = usb.hasConnectionLost();
+    lastAutoReconnectArmed = usb.isAutoReconnectArmed();
+    lastDeviceCount = usb.getDeviceCount();
+    lastSelectionNeeded = usb.isSelectionNeeded();
+    lastSelectedDeviceKey = usb.getSelectedDeviceKey();
+    lastDeviceSignature = makeDeviceSignature (usb.getDevices());
+}
+
+void EnveLightAudioProcessorEditor::maybeShowDeviceDialog()
+{
+    auto& usb = processor.getUsbDmxPro();
+
+    if (! usb.isSelectionNeeded() || usb.getDeviceCount() < 2)
+    {
+        if (deviceDialog.isVisible())
+            deviceDialog.setVisible (false);
+
+        return;
+    }
+
+    const auto& devices = usb.getDevices();
+    juce::Component::SafePointer<EnveLightAudioProcessorEditor> safeThis (this);
+
+    if (! deviceDialog.isVisible())
+    {
+        deviceDialog.open (
+            devices,
+            usb.getSelectedDeviceKey(),
+            [safeThis] (const juce::String& key)
+            {
+                if (safeThis == nullptr)
+                    return;
+
+                auto& currentUsb = safeThis->processor.getUsbDmxPro();
+                safeThis->connectAttempt = true;
+                safeThis->connectionFailed = false;
+                currentUsb.selectDevice (key);
+                safeThis->syncConnectionTrackers();
+                safeThis->updateConnectionStatus();
+                safeThis->maybeShowDeviceDialog();
+                safeThis->repaint();
+            },
+            [safeThis]()
+            {
+                if (safeThis == nullptr)
+                    return;
+
+                safeThis->processor.getUsbDmxPro().cancelSelection();
+                safeThis->syncConnectionTrackers();
+                safeThis->updateConnectionStatus();
+                safeThis->repaint();
+            });
+
+        auto bounds = deviceDialog.getBounds();
+
+        if (bounds.getX() <= 0 && bounds.getY() <= 0)
+            bounds.setPosition ((getWidth() - bounds.getWidth()) / 2,
+                                (getHeight() - bounds.getHeight()) / 2);
+
+        const auto maxX = juce::jmax (0, getWidth() - bounds.getWidth());
+        const auto maxY = juce::jmax (0, getHeight() - bounds.getHeight());
+        bounds.setPosition (juce::jlimit (0, maxX, bounds.getX()),
+                            juce::jlimit (0, maxY, bounds.getY()));
+        deviceDialog.setBounds (bounds);
+        deviceDialog.toFront (true);
+    }
+    else
+    {
+        deviceDialog.updateDevices (devices, usb.getSelectedDeviceKey());
+    }
+}
+
 void EnveLightAudioProcessorEditor::updateConnectionStatus()
 {
     auto& usb = processor.getUsbDmxPro();
     const auto connected = usb.isConnected();
     const auto deviceCount = juce::jmax (0, usb.getDeviceCount());
+    const auto selectionNeeded = usb.isSelectionNeeded();
 
     if (connectAttempt)
     {
         connectAttempt = false;
-        // Only a real failure if exactly one device was present but could not
-        // be opened; with zero or several devices the messages below apply.
-        connectionFailed = ! connected && deviceCount == 1;
+        // A real failure means an interface was available to try but could
+        // not be opened; waiting for a selection or a device is not a failure.
+        connectionFailed = ! connected && ! selectionNeeded && deviceCount > 0;
     }
 
-    if (connected || deviceCount != 1)
+    if (connected || deviceCount == 0 || selectionNeeded)
         connectionFailed = false;
 
     // Blackout only makes sense while connected: drop it and grey the button
@@ -421,11 +515,13 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
             else if (deviceCount == 1)
                 consoleText = "Connection lost. Reconnecting...";
             else
-                consoleText = "Connection lost. Found " + juce::String (deviceCount)
-                            + " devices; disconnect all but one.";
+                consoleText = "Connection lost. Waiting for the selected interface to reconnect.";
         }
         else if (connectionFailed)
             consoleText = "Connection failed. Check the Enttec DMX USB Pro device and its FTDI driver.";
+        else if (selectionNeeded)
+            consoleText = "Found " + juce::String (deviceCount)
+                        + " devices. Select the DMX interface to use.";
         else if (deviceCount == 0)
             consoleText = usb.isAutoReconnectArmed()
                 ? "No connection. Waiting for a compatible device to connect automatically."
@@ -434,9 +530,10 @@ void EnveLightAudioProcessorEditor::updateConnectionStatus()
             consoleText = usb.isAutoReconnectArmed()
                 ? "No connection. Found a device; waiting for a compatible DMX interface."
                 : "No connection. Found a compatible device - click Connect.";
+        else if (! usb.isAutoReconnectArmed())
+            consoleText = "No interface selected. Click Connect to choose a DMX interface.";
         else
-            consoleText = "No connection. Found " + juce::String (deviceCount)
-                        + " devices; disconnect all but one.";
+            consoleText = "Waiting for the selected DMX interface to reconnect.";
     }
 }
 

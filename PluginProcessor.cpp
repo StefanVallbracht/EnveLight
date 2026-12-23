@@ -300,6 +300,9 @@ void EnveLightAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 
     parameters.state.addChild (patch.toValueTree(), -1, nullptr);
 
+    if (usbDmxPro != nullptr)
+        parameters.state.setProperty ("usbDeviceKey", usbDmxPro->getSelectedDeviceKey(), nullptr);
+
     auto state = parameters.copyState();
 
     if (auto xml = state.createXml())
@@ -317,6 +320,10 @@ void EnveLightAudioProcessor::setStateInformation (const void* data, int sizeInB
             // The loaded parameters already belong to the loaded group list.
             resetGroupMixOrder();
             patchChanged();
+
+            if (usbDmxPro != nullptr)
+                usbDmxPro->restoreSelection (
+                    parameters.state.getProperty ("usbDeviceKey", {}).toString());
         }
     }
 }
