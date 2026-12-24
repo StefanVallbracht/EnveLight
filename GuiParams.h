@@ -564,7 +564,7 @@ public:
             if (! part.url.isEmpty())
                 ++linkIndex;
 
-            const bool hovered = linkIndex >= 0 && linkIndex == hoveredLink;
+            const bool hovered = ! part.url.isEmpty() && linkIndex == hoveredLink;
 
             juce::GlyphArrangement glyphs;
             glyphs.addLineOfText (fontFooter, part.text, part.x, baseline);
