@@ -73,6 +73,7 @@ public:
         juce::String character;
         juce::Path path;
         juce::Rectangle<float> bounds;
+        juce::Rectangle<float> hitBounds;
         juce::Colour baseColour = juce::Colours::white;
         juce::Colour displayColour = juce::Colours::white;
         juce::Colour fromColour = juce::Colours::white;
@@ -200,6 +201,21 @@ public:
                 arrangement.createPath (glyph.path);
                 glyph.bounds = glyph.path.getBounds();
 
+                // Hover uses a generous invisible box per letter instead of the
+                // thin glyph outline: the full character cell plus half the
+                // tracking on each side, and vertical padding around the ink.
+                const auto halfTracking = tracking * 0.5f;
+                const auto padY = titleFont.getHeight() * 0.25f;
+                const auto cell = juce::Rectangle<float> (
+                    x - halfTracking,
+                    glyph.bounds.getY() - padY,
+                    advance + tracking,
+                    glyph.bounds.getHeight() + padY * 2.0f);
+
+                glyph.hitBounds = cell
+                                      .getUnion (glyph.bounds.expanded (halfTracking, padY))
+                                      .getIntersection (area.toFloat());
+
                 if (! colourOrder.isEmpty())
                 {
                     const auto paletteIndex = colourOrder[colourIndex % colourOrder.size()];
@@ -248,7 +264,7 @@ public:
             if (glyph.character == " " || glyph.path.isEmpty())
                 continue;
 
-            if (glyph.bounds.expanded (2.0f).contains (point) && glyph.path.contains (point))
+            if (glyph.hitBounds.contains (point))
                 return index;
         }
 
