@@ -97,6 +97,8 @@ and scrolls in both directions. The title and footer use the embedded
 The dark red theme uses a black connection console, a rounded canvas and the
 full-saturation 14-colour patch palette.
 
+A small secret is hidden in the **EnveLight 2** title — only those who explore will find it.
+
 The toolbar stacks the double-height **Blackout** next to **Patch** and
 **Hide unpatched**, shows the connection status in the black console and keeps
 the **Patches** menu on the right. A single **Connect** button both connects

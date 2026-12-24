@@ -402,7 +402,7 @@ public:
                              lineHeight, lineHeight * 0.5f,
                              spaceWidth * 1.5f,
                              juce::jmax (2, juce::roundToInt (4.0f * (layout.fontHeight / 46.0f))),
-                             1.0f);
+                             0.75f);
 
         for (int i = steps; i >= 1; --i)
         {
