@@ -291,7 +291,7 @@ void EnveLightAudioProcessorEditor::paint (juce::Graphics& g)
     gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
     gp.drawTitle (g, titleLayout);
     gp.drawConsoleText (g, consoleArea, consoleText);
-    gp.drawFooter (g, footerArea.reduced (14, 0));
+    gp.drawFooter (g, footerArea.reduced (14, 0), hoveredFooterLink);
 }
 
 void EnveLightAudioProcessorEditor::resized()
@@ -625,26 +625,69 @@ void EnveLightAudioProcessorEditor::mouseMove (const juce::MouseEvent& event)
     gp.ensureTitleLayout (titleLayout, titleArea.reduced (14, 0), "EnveLight 2");
 
     const auto glyphIndex = gp.hitTestTitleGlyph (titleLayout, event.position);
-    setMouseCursor (glyphIndex >= 0 ? titleHoverCursor : juce::MouseCursor::NormalCursor);
+    const auto footerLinks = gp.getFooterLinks (footerArea.reduced (14, 0));
+    auto linkIndex = -1;
 
-    if (glyphIndex == hoveredTitleGlyph)
+    if (glyphIndex < 0)
+    {
+        for (int i = 0; i < footerLinks.size(); ++i)
+        {
+            if (footerLinks[i].bounds.contains (event.position.toFloat()))
+            {
+                linkIndex = i;
+                break;
+            }
+        }
+    }
+
+    setMouseCursor (glyphIndex >= 0 ? titleHoverCursor
+                    : linkIndex >= 0 ? juce::MouseCursor::PointingHandCursor
+                                     : juce::MouseCursor::NormalCursor);
+
+    const bool titleChanged = glyphIndex != hoveredTitleGlyph;
+    const bool footerChanged = linkIndex != hoveredFooterLink;
+    if (! titleChanged && ! footerChanged)
         return;
 
     hoveredTitleGlyph = glyphIndex;
+    hoveredFooterLink = linkIndex;
 
-    if (glyphIndex < 0)
-        return;
+    if (footerChanged)
+        repaint (footerArea);
 
-    if (gp.startTitleGlyphHover (titleLayout, glyphIndex, juce::Time::getMillisecondCounterHiRes()))
+    if (titleChanged && glyphIndex >= 0
+        && gp.startTitleGlyphHover (titleLayout, glyphIndex, juce::Time::getMillisecondCounterHiRes()))
     {
         startTimerHz (60);
         repaint (titleArea);
     }
 }
 
+void EnveLightAudioProcessorEditor::mouseUp (const juce::MouseEvent& event)
+{
+    // Plain left click only: DAWs reserve modifier clicks for automation/menus.
+    if (! event.mods.isLeftButtonDown() || event.mods.isAnyModifierKeyDown())
+        return;
+
+    const auto footerLinks = gp.getFooterLinks (footerArea.reduced (14, 0));
+    for (const auto& link : footerLinks)
+    {
+        if (link.bounds.contains (event.position.toFloat()))
+        {
+            juce::URL (link.url).launchInDefaultBrowser();
+            break;
+        }
+    }
+}
+
 void EnveLightAudioProcessorEditor::mouseExit (const juce::MouseEvent&)
 {
     hoveredTitleGlyph = -1;
+    if (hoveredFooterLink >= 0)
+    {
+        hoveredFooterLink = -1;
+        repaint (footerArea);
+    }
     setMouseCursor (juce::MouseCursor::NormalCursor);
 }
 

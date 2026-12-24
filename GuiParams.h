@@ -472,24 +472,115 @@ public:
         ensureTitleLayout (layout, area, text);
         drawTitle (g, layout);
     }
-    void drawFooter (juce::Graphics& g, juce::Rectangle<int> area) const
+    struct FooterPart
     {
-        const juce::String footerText ("based on Garage Lights by Saling To Mars - extended by airman");
-        const auto textWidth = juce::GlyphArrangement::getStringWidth (fontFooter, footerText);
-        const auto textLeft = static_cast<float> (area.getCentreX()) - textWidth * 0.5f;
+        juce::String text;
+        juce::String url;
+        float x = 0.0f;
+        float width = 0.0f;
+    };
+
+    struct FooterLink
+    {
+        juce::Rectangle<float> bounds;
+        juce::String url;
+    };
+
+    juce::Array<FooterPart> layoutFooter (juce::Rectangle<int> area) const
+    {
+        const juce::String texts[] = {
+            "based on Garage Lights by ",
+            "Saling To Mars",
+            " - extended by ",
+            "airman"
+        };
+        const juce::String urls[] = {
+            {},
+            "https://sailingtomars.com/",
+            {},
+            "https://www.airman.de/en/"
+        };
+
+        juce::Array<FooterPart> parts;
+        auto total = 0.0f;
+
+        for (int i = 0; i < 4; ++i)
+        {
+            const auto width = juce::GlyphArrangement::getStringWidth (fontFooter, texts[i]);
+            parts.add ({ texts[i], urls[i], 0.0f, width });
+            total += width;
+        }
+
+        auto x = static_cast<float> (area.getCentreX()) - total * 0.5f;
+        for (auto& part : parts)
+        {
+            part.x = x;
+            x += part.width;
+        }
+
+        return parts;
+    }
+
+    juce::Array<FooterLink> getFooterLinks (juce::Rectangle<int> area) const
+    {
+        juce::Array<FooterLink> links;
+
+        for (const auto& part : layoutFooter (area))
+        {
+            if (part.url.isEmpty())
+                continue;
+
+            links.add ({ juce::Rectangle<float> (part.x - 3.0f,
+                                                 static_cast<float> (area.getY()),
+                                                 part.width + 6.0f,
+                                                 static_cast<float> (area.getHeight())),
+                         part.url });
+        }
+
+        return links;
+    }
+
+    void drawFooter (juce::Graphics& g, juce::Rectangle<int> area,
+                     int hoveredLink = -1) const
+    {
+        const auto parts = layoutFooter (area);
         const auto scale = fontFooter.getHeight() / 19.0f;
         const auto spaceWidth = juce::GlyphArrangement::getStringWidth (fontFooter, " ");
 
-        drawDecorativeLines (g, area.toFloat(), textLeft, textLeft + textWidth,
+        drawDecorativeLines (g, area.toFloat(), parts[0].x,
+                             parts[3].x + parts[3].width,
                              static_cast<float> (area.getCentreY()),
                              2.0f * scale, 1.0f * scale,
                              spaceWidth * 3.0f,
                              juce::jmax (1, juce::roundToInt (2.0f * scale)),
                              0.5f);
 
-        g.setColour (textColour.withAlpha (0.92f));
-        g.setFont (fontFooter);
-        g.drawFittedText (footerText, area, juce::Justification::centred, 1);
+        const auto baseline = static_cast<float> (area.getCentreY())
+                              + (fontFooter.getAscent() - fontFooter.getDescent()) * 0.5f;
+        int linkIndex = -1;
+
+        for (const auto& part : parts)
+        {
+            if (! part.url.isEmpty())
+                ++linkIndex;
+
+            const bool hovered = linkIndex >= 0 && linkIndex == hoveredLink;
+
+            juce::GlyphArrangement glyphs;
+            glyphs.addLineOfText (fontFooter, part.text, part.x, baseline);
+
+            if (hovered)
+            {
+                juce::Path textPath;
+                glyphs.createPath (textPath);
+                juce::DropShadow (juce::Colours::white.withAlpha (0.55f),
+                                  juce::jmax (2, juce::roundToInt (3.0f * scale)),
+                                  {}).drawForPath (g, textPath);
+            }
+
+            g.setColour (hovered ? juce::Colours::white : textColour.withAlpha (0.92f));
+            glyphs.draw (g);
+        }
     }
 
     void drawConsoleText (juce::Graphics& g, juce::Rectangle<int> area,

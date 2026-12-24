@@ -26,6 +26,7 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
     void mouseMove (const juce::MouseEvent& event) override;
+    void mouseUp (const juce::MouseEvent& event) override;
     void mouseExit (const juce::MouseEvent& event) override;
 
 private:
@@ -89,6 +90,7 @@ private:
     int lastDeviceCount = -1;
     int lastPatchChannel = 1;
     int hoveredTitleGlyph = -1;
+    int hoveredFooterLink = -1;
     double lastConnectionCheckMs = 0.0;
 
     GuiParams::TitleLayout titleLayout;
