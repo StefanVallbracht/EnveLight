@@ -335,14 +335,12 @@ public:
     }
 
     // Horizontal decorative rules flanking the title/footer text, extending past
-    // both window edges: white core, #960019 outline outside the core, white glow,
-    // all dimmed to 50% alpha.
+    // both window edges: white core, #960019 outline outside the core, white glow.
     void drawDecorativeLines (juce::Graphics& g, juce::Rectangle<float> area,
                               float textLeft, float textRight, float centreY,
                               float lineHeight, float outlineWidth, float textGap,
-                              int glowRadius) const
+                              int glowRadius, float alpha) const
     {
-        constexpr float alpha = 0.5f;
         constexpr float overhang = 40.0f;
         const auto halfHeight = lineHeight * 0.5f;
 
@@ -403,7 +401,8 @@ public:
                              firstE.bounds.getCentreY(),
                              lineHeight, lineHeight * 0.5f,
                              spaceWidth * 1.5f,
-                             juce::jmax (2, juce::roundToInt (4.0f * (layout.fontHeight / 46.0f))));
+                             juce::jmax (2, juce::roundToInt (4.0f * (layout.fontHeight / 46.0f))),
+                             1.0f);
 
         for (int i = steps; i >= 1; --i)
         {
@@ -485,7 +484,8 @@ public:
                              static_cast<float> (area.getCentreY()),
                              2.0f * scale, 1.0f * scale,
                              spaceWidth * 3.0f,
-                             juce::jmax (1, juce::roundToInt (2.0f * scale)));
+                             juce::jmax (1, juce::roundToInt (2.0f * scale)),
+                             0.5f);
 
         g.setColour (textColour.withAlpha (0.92f));
         g.setFont (fontFooter);
