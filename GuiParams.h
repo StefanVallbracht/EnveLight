@@ -334,6 +334,47 @@ public:
         return anyAnimating;
     }
 
+    // Horizontal decorative rules flanking the title/footer text, extending past
+    // both window edges: white core, #960019 outline outside the core, white glow,
+    // all dimmed to 50% alpha.
+    void drawDecorativeLines (juce::Graphics& g, juce::Rectangle<float> area,
+                              float textLeft, float textRight, float centreY,
+                              float lineHeight, float outlineWidth, float textGap,
+                              int glowRadius) const
+    {
+        constexpr float alpha = 0.5f;
+        constexpr float overhang = 40.0f;
+        const auto halfHeight = lineHeight * 0.5f;
+
+        auto drawSegment = [&] (float x1, float x2)
+        {
+            if (x2 - x1 <= 0.0f)
+                return;
+
+            const auto core = juce::Rectangle<float> (x1, centreY - halfHeight,
+                                                      x2 - x1, lineHeight);
+            const auto outer = core.expanded (outlineWidth, outlineWidth);
+
+            juce::Path outerPath;
+            outerPath.addRectangle (outer);
+            juce::DropShadow (juce::Colours::white.withAlpha (0.65f * alpha),
+                              glowRadius, {}).drawForPath (g, outerPath);
+
+            juce::Path ring;
+            ring.setUsingNonZeroWinding (false);
+            ring.addRectangle (outer);
+            ring.addRectangle (core);
+            g.setColour (juce::Colour (0xff960019).withAlpha (alpha));
+            g.fillPath (ring);
+
+            g.setColour (juce::Colours::white.withAlpha (alpha));
+            g.fillRect (core);
+        };
+
+        drawSegment (area.getX() - overhang, textLeft - textGap);
+        drawSegment (textRight + textGap, area.getRight() + overhang);
+    }
+
     void drawTitle (juce::Graphics& g, const TitleLayout& layout) const
     {
         if (! layout.valid())
@@ -343,6 +384,26 @@ public:
         const auto vp = juce::Point<float> (area.getCentreX(), area.getY() + area.getHeight() * 0.10f);
         const auto scaleRef = juce::jmax (1.0f, layout.fontHeight);
         const auto steps = 18;
+
+        // Height follows the horizontal crossbar of the first "e"; gap is 1.5 spaces.
+        float textLeft = area.getRight();
+        float textRight = area.getX();
+        for (const auto& glyph : layout.glyphs)
+        {
+            if (glyph.character == " " || glyph.path.isEmpty())
+                continue;
+            textLeft = juce::jmin (textLeft, glyph.bounds.getX());
+            textRight = juce::jmax (textRight, glyph.bounds.getRight());
+        }
+
+        const auto& firstE = layout.glyphs.size() > 1 ? layout.glyphs[1] : layout.glyphs.front();
+        const auto lineHeight = layout.fontHeight * (4.0f / 46.0f);
+        const auto spaceWidth = juce::GlyphArrangement::getStringWidth (layout.font, " ");
+        drawDecorativeLines (g, area, textLeft, textRight,
+                             firstE.bounds.getCentreY(),
+                             lineHeight, lineHeight * 0.5f,
+                             spaceWidth * 1.5f,
+                             juce::jmax (2, juce::roundToInt (4.0f * (layout.fontHeight / 46.0f))));
 
         for (int i = steps; i >= 1; --i)
         {
@@ -414,10 +475,21 @@ public:
     }
     void drawFooter (juce::Graphics& g, juce::Rectangle<int> area) const
     {
+        const juce::String footerText ("based on Garage Lights by Saling To Mars - extended by airman");
+        const auto textWidth = juce::GlyphArrangement::getStringWidth (fontFooter, footerText);
+        const auto textLeft = static_cast<float> (area.getCentreX()) - textWidth * 0.5f;
+        const auto scale = fontFooter.getHeight() / 19.0f;
+        const auto spaceWidth = juce::GlyphArrangement::getStringWidth (fontFooter, " ");
+
+        drawDecorativeLines (g, area.toFloat(), textLeft, textLeft + textWidth,
+                             static_cast<float> (area.getCentreY()),
+                             2.0f * scale, 1.0f * scale,
+                             spaceWidth * 3.0f,
+                             juce::jmax (1, juce::roundToInt (2.0f * scale)));
+
         g.setColour (textColour.withAlpha (0.92f));
         g.setFont (fontFooter);
-        g.drawFittedText ("based on Garage Lights by Saling To Mars - extended by airman",
-                          area, juce::Justification::centredRight, 1);
+        g.drawFittedText (footerText, area, juce::Justification::centred, 1);
     }
 
     void drawConsoleText (juce::Graphics& g, juce::Rectangle<int> area,
