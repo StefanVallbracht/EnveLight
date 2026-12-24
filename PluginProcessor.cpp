@@ -62,7 +62,16 @@ EnveLightAudioProcessor::EnveLightAudioProcessor()
 
 EnveLightAudioProcessor::~EnveLightAudioProcessor()
 {
+    stopTimer();
     cancelPendingUpdate();
+}
+
+void EnveLightAudioProcessor::prepareToPlay (double, int)
+{
+    // Activation happens after session recall in hosts like Ableton Live, so
+    // use it to trigger the pending host name refresh before the fallback timer.
+    if (hostNameRefreshPending.load())
+        triggerAsyncUpdate();
 }
 
 const juce::String EnveLightAudioProcessor::getName() const
@@ -239,21 +248,50 @@ void EnveLightAudioProcessor::syncChannelPerformance()
     }
 }
 
-void EnveLightAudioProcessor::patchChanged()
+void EnveLightAudioProcessor::applyPatchState()
 {
     reconcileGroupMixStates();
     refreshGroupMapping();
     syncChannelPerformance();
+}
+
+void EnveLightAudioProcessor::patchChanged()
+{
+    applyPatchState();
+    hostNameRefreshPending.store (false);
+    stopTimer();
     triggerAsyncUpdate();
     patchBroadcaster.sendChangeMessage();
 }
 
+void EnveLightAudioProcessor::notifyHostParameterInfo()
+{
+    // Only ask the host to re-read parameter names; don't mark the song dirty.
+    updateHostDisplay (juce::AudioProcessor::ChangeDetails()
+                           .withParameterInfoChanged (true));
+}
+
 void EnveLightAudioProcessor::handleAsyncUpdate()
 {
+    if (hostNameRefreshPending.exchange (false))
+    {
+        stopTimer();
+        notifyHostParameterInfo();
+        return;
+    }
+
     // Parameter names are derived from the patch; ask the host to re-read them.
     updateHostDisplay (juce::AudioProcessor::ChangeDetails()
                            .withParameterInfoChanged (true)
                            .withNonParameterStateChanged (true));
+}
+
+void EnveLightAudioProcessor::timerCallback()
+{
+    stopTimer();
+
+    if (hostNameRefreshPending.exchange (false))
+        notifyHostParameterInfo();
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
@@ -319,7 +357,16 @@ void EnveLightAudioProcessor::setStateInformation (const void* data, int sizeInB
             patch.fromValueTree (parameters.state.getChildWithName ("Patch"));
             // The loaded parameters already belong to the loaded group list.
             resetGroupMixOrder();
-            patchChanged();
+            applyPatchState();
+            patchBroadcaster.sendChangeMessage();
+
+            // Ableton Live ignores kParamTitlesChanged while recalling a
+            // session. Keep the VST3 wrapper's cached titles unchanged for now
+            // and send the first name refresh after recall has finished, so the
+            // wrapper actually emits kParamTitlesChanged and the host re-reads
+            // all patch-derived channel and group names.
+            hostNameRefreshPending.store (true);
+            startTimer (1500);
 
             if (usbDmxPro != nullptr)
                 usbDmxPro->restoreSelection (

@@ -12,13 +12,14 @@
 #include "UsbDmxPro.h"
 
 class EnveLightAudioProcessor : public juce::AudioProcessor,
-                                   private juce::AsyncUpdater
+                                   private juce::AsyncUpdater,
+                                   private juce::Timer
 {
 public:
     EnveLightAudioProcessor();
     ~EnveLightAudioProcessor() override;
 
-    void prepareToPlay (double, int) override {}
+    void prepareToPlay (double, int) override;
     void releaseResources() override {}
 
    #ifndef JucePlugin_PreferredChannelConfigurations
@@ -77,7 +78,10 @@ public:
 private:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
+    void timerCallback() override;
     void handleAsyncUpdate() override;
+    void notifyHostParameterInfo();
+    void applyPatchState();
     void reconcileGroupMixStates();
     void resetGroupMixOrder();
     void refreshGroupMapping();
@@ -104,6 +108,10 @@ private:
 
     // Group names in slot order that the current g<n>s/m parameter values belong to.
     std::vector<juce::String> groupMixOrder;
+
+    // Ableton Live ignores kParamTitlesChanged while recalling a session, so a
+    // state load defers its first host name refresh until recall has finished.
+    std::atomic<bool> hostNameRefreshPending { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnveLightAudioProcessor)
 };
