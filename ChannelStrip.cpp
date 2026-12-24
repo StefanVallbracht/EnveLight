@@ -24,6 +24,15 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
     sliderAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         valueTreeState, juce::String (channel), slider);
 
+    // Fires for both local drags and host parameter updates (after the APVTS
+    // attachment has written the new value), so the group preview can follow
+    // immediately instead of waiting for the next poll.
+    slider.onValueChange = [this]
+    {
+        if (onPreviewChanged != nullptr)
+            onPreviewChanged();
+    };
+
     soloButton.setClickingTogglesState (true);
     muteButton.setClickingTogglesState (true);
     soloButton.setTooltip ("Solo: only soloed channels and groups are sent to DMX");
@@ -48,11 +57,17 @@ ChannelStrip::ChannelStrip (EnveLightAudioProcessor& processorToUse,
     soloButton.onClick = [this]
     {
         processor.setChannelSolo (channel, soloButton.getToggleState());
+
+        if (onPreviewChanged != nullptr)
+            onPreviewChanged();
     };
 
     muteButton.onClick = [this]
     {
         processor.setChannelMute (channel, muteButton.getToggleState());
+
+        if (onPreviewChanged != nullptr)
+            onPreviewChanged();
     };
 
     refresh();

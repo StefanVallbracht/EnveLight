@@ -13,7 +13,8 @@
 // The scrollable canvas. Fixture groups flow first (in their saved order and
 // can be reordered by dragging their header); ungrouped channels follow in a
 // responsive grid.
-class FixtureCanvas : public juce::Component
+class FixtureCanvas : public juce::Component,
+                      private juce::Timer
 {
 public:
     FixtureCanvas (EnveLightAudioProcessor& processorToUse,
@@ -32,8 +33,10 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override;
     void layoutContent();
     void finishBoxDrag (FixtureBox& box);
+    void refreshLiveBackgrounds();
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;

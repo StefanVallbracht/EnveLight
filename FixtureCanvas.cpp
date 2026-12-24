@@ -118,6 +118,37 @@ void FixtureCanvas::rebuild()
     }
 
     layoutContent();
+    refreshLiveBackgrounds();
+}
+
+void FixtureCanvas::refreshLiveBackgrounds()
+{
+    const auto mixState = processor.getMixState();
+    int liveBoxes = 0;
+
+    for (auto& box : boxes)
+    {
+        if (box->usesLiveBackground())
+            ++liveBoxes;
+
+        box->updateLiveBackground (mixState);
+    }
+
+    // One shared fallback timer updates live backgrounds for host automation
+    // and group solo/mute changes. Local slider edits arrive immediately via
+    // ChannelStrip::onPreviewChanged.
+    if (liveBoxes > 0)
+        startTimerHz (60);
+    else
+        stopTimer();
+}
+
+void FixtureCanvas::timerCallback()
+{
+    const auto mixState = processor.getMixState();
+
+    for (auto& box : boxes)
+        box->updateLiveBackground (mixState);
 }
 
 void FixtureCanvas::layoutContent()

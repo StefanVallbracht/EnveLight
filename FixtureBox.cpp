@@ -45,6 +45,13 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
             valueTreeState, "g" + juce::String (slot) + "s", soloButton);
         muteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
             valueTreeState, "g" + juce::String (slot) + "m", muteButton);
+
+        auto refreshFromToggle = [this]
+        {
+            updateLiveBackground (processor.getMixState());
+        };
+        soloButton.onClick = refreshFromToggle;
+        muteButton.onClick = refreshFromToggle;
     }
 
     applyGroupState();
@@ -64,6 +71,10 @@ void FixtureBox::addChannel (int channel)
             onOpenPatch (changedChannel);
     };
     strip->setBackdropColour (bodyColour);
+    strip->onPreviewChanged = [this]
+    {
+        updateLiveBackground (processor.getMixState());
+    };
     addAndMakeVisible (*strip);
     strips.push_back (std::move (strip));
 }
@@ -138,18 +149,6 @@ void FixtureBox::applyGroupState()
         groupColour = juce::Colour (0xff351010);
     }
 
-    // The 24 Hz live preview timer is only needed while the body follows the
-    // channel levels; manual-colour groups stay idle.
-    if (liveBackground)
-    {
-        if (! isTimerRunning())
-            startTimerHz (24);
-    }
-    else
-    {
-        stopTimer();
-    }
-
     bodyColour = liveBackground ? computeLiveBodyColour (processor.getMixState())
                                 : groupColour;
     textColour = ColourUtils::readableTextColour (groupColour.withAlpha (1.0f));
@@ -196,15 +195,18 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState)
 void FixtureBox::updateChildrenColours()
 {
     for (auto& strip : strips)
-        strip->setBackdropColour (bodyColour);
+    {
+        if (strip->getBackdropColour() != bodyColour)
+            strip->setBackdropColour (bodyColour);
+    }
 }
 
-void FixtureBox::timerCallback()
+void FixtureBox::updateLiveBackground (const DmxMixState& mixState)
 {
     if (! liveBackground)
         return;
 
-    const auto nextBody = computeLiveBodyColour (processor.getMixState());
+    const auto nextBody = computeLiveBodyColour (mixState);
 
     if (nextBody == bodyColour)
         return;

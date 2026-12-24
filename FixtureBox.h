@@ -14,8 +14,7 @@
 // strips that belong to the group. The body either uses the group colour or,
 // in live mode, follows the current channel levels.
 class FixtureBox : public juce::Component,
-                   public juce::SettableTooltipClient,
-                   private juce::Timer
+                   public juce::SettableTooltipClient
 {
 public:
     static constexpr int stripWidth = 52;
@@ -40,8 +39,10 @@ public:
 
     void layoutStrips (int columns);
     void refreshGroupState();
+    void updateLiveBackground (const DmxMixState& mixState);
 
     const juce::String& getGroupName() const noexcept { return groupName; }
+    bool usesLiveBackground() const noexcept { return liveBackground; }
 
     std::function<void (int)> onOpenPatch;
     std::function<void (const juce::String&)> onEditColour;
@@ -58,7 +59,6 @@ public:
     void mouseExit (const juce::MouseEvent& event) override;
 
 private:
-    void timerCallback() override;
     void applyGroupState();
     void updateChildrenColours();
     juce::Colour computeLiveBodyColour (const DmxMixState& mixState);

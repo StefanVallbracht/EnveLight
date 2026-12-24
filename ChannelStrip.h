@@ -26,8 +26,10 @@ public:
 
     float getLevel01() const noexcept { return static_cast<float> (slider.getValue()) / 255.0f; }
     juce::Colour getSignalColour() const noexcept { return titleColour; }
+    juce::Colour getBackdropColour() const noexcept { return backdrop; }
 
     std::function<void (int)> onOpenPatch;
+    std::function<void()> onPreviewChanged;
 
     void paint (juce::Graphics& g) override;
     void paintOverChildren (juce::Graphics& g) override;
