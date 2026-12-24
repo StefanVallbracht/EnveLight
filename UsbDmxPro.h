@@ -495,9 +495,14 @@ private:
 
         DWORD count = 0;
 
-        if (FT_ListDevices (reinterpret_cast<PVOID> (&count), nullptr,
-                            FT_LIST_NUMBER_ONLY) != FT_OK)
-            return;
+        // Build the device-info list before querying details. Some drivers do
+        // not populate detail records for the older number-only list call.
+        if (FT_CreateDeviceInfoList (&count) != FT_OK)
+        {
+            if (FT_ListDevices (reinterpret_cast<PVOID> (&count), nullptr,
+                                FT_LIST_NUMBER_ONLY) != FT_OK)
+                return;
+        }
 
         for (DWORD i = 0; i < count; ++i)
         {
@@ -509,20 +514,26 @@ private:
             char description[128] {};
             FT_HANDLE infoHandle = nullptr;
 
-            if (FT_GetDeviceInfoDetail (i, &flags, &type, &id, &locationId,
-                                        serialNumber, description, &infoHandle) != FT_OK)
-                continue;
-
             ConnectionPolicy::DeviceInfo info;
             info.index = static_cast<int> (i);
-            info.description = juce::String::fromUTF8 (description).trim();
-            info.serialNumber = juce::String::fromUTF8 (serialNumber).trim();
-            info.location = juce::String::formatted ("%lu",
-                                                     static_cast<unsigned long> (locationId));
+            info.description = "FTDI device " + juce::String (static_cast<int> (i) + 1);
 
-            if (info.description.isEmpty())
-                info.description = "FTDI device " + juce::String (static_cast<int> (i) + 1);
+            if (FT_GetDeviceInfoDetail (i, &flags, &type, &id, &locationId,
+                                        serialNumber, description, &infoHandle) == FT_OK)
+            {
+                const auto detailDescription = juce::String::fromUTF8 (description).trim();
+                const auto detailSerial = juce::String::fromUTF8 (serialNumber).trim();
 
+                if (detailDescription.isNotEmpty())
+                    info.description = detailDescription;
+
+                info.serialNumber = detailSerial;
+                info.location = juce::String::formatted ("%lu",
+                                                         static_cast<unsigned long> (locationId));
+            }
+
+            // Keep the index even when details are unavailable so the device can
+            // still be opened by index (the old single-device path did this).
             devices.push_back (std::move (info));
         }
     }
