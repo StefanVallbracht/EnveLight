@@ -22,6 +22,7 @@ public:
     int getChannel() const noexcept { return channel; }
 
     void setBackdropColour (juce::Colour newBackdrop);
+    void setLiveBackdropColour (juce::Colour newBackdrop);
     void refresh();
 
     float getLevel01() const noexcept { return static_cast<float> (slider.getValue()) / 255.0f; }

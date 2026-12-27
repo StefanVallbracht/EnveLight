@@ -42,8 +42,8 @@ public:
     void updateLiveBackground (const DmxMixState& mixState);
 
     const juce::String& getGroupName() const noexcept { return groupName; }
-    bool usesLiveBackground() const noexcept { return liveBackground; }
 
+    std::function<void()> onPreviewChanged;
     std::function<void (int)> onOpenPatch;
     std::function<void (const juce::String&)> onEditColour;
     std::function<void (FixtureBox&)> onDragStart;
@@ -79,6 +79,8 @@ private:
     juce::TextButton muteButton { "M" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> soloAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> muteAttachment;
+    std::unique_ptr<juce::ParameterAttachment> soloPreviewAttachment;
+    std::unique_ptr<juce::ParameterAttachment> mutePreviewAttachment;
 
     bool dragging = false;
     juce::Point<int> dragStartScreen;

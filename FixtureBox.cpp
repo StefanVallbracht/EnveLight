@@ -46,12 +46,25 @@ FixtureBox::FixtureBox (EnveLightAudioProcessor& processorToUse,
         muteAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
             valueTreeState, "g" + juce::String (slot) + "m", muteButton);
 
-        auto refreshFromToggle = [this]
+        const auto requestPreview = [this]
         {
-            updateLiveBackground (processor.getMixState());
+            if (onPreviewChanged != nullptr)
+                onPreviewChanged();
         };
-        soloButton.onClick = refreshFromToggle;
-        muteButton.onClick = refreshFromToggle;
+
+        soloButton.onClick = requestPreview;
+        muteButton.onClick = requestPreview;
+
+        // ButtonAttachment only fires on local clicks. Listen to the same
+        // parameters directly so host automation of group solo/mute updates
+        // the live background without a polling timer.
+        if (auto* soloParam = valueTreeState.getParameter ("g" + juce::String (slot) + "s"))
+            soloPreviewAttachment = std::make_unique<juce::ParameterAttachment> (
+                *soloParam, [requestPreview] (float) { requestPreview(); });
+
+        if (auto* muteParam = valueTreeState.getParameter ("g" + juce::String (slot) + "m"))
+            mutePreviewAttachment = std::make_unique<juce::ParameterAttachment> (
+                *muteParam, [requestPreview] (float) { requestPreview(); });
     }
 
     applyGroupState();
@@ -73,7 +86,8 @@ void FixtureBox::addChannel (int channel)
     strip->setBackdropColour (bodyColour);
     strip->onPreviewChanged = [this]
     {
-        updateLiveBackground (processor.getMixState());
+        if (onPreviewChanged != nullptr)
+            onPreviewChanged();
     };
     addAndMakeVisible (*strip);
     strips.push_back (std::move (strip));
@@ -195,10 +209,7 @@ juce::Colour FixtureBox::computeLiveBodyColour (const DmxMixState& mixState)
 void FixtureBox::updateChildrenColours()
 {
     for (auto& strip : strips)
-    {
-        if (strip->getBackdropColour() != bodyColour)
-            strip->setBackdropColour (bodyColour);
-    }
+        strip->setLiveBackdropColour (bodyColour);
 }
 
 void FixtureBox::updateLiveBackground (const DmxMixState& mixState)

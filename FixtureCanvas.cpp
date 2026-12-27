@@ -21,7 +21,10 @@ FixtureCanvas::FixtureCanvas (EnveLightAudioProcessor& processorToUse,
     setOpaque (false);
 }
 
-FixtureCanvas::~FixtureCanvas() = default;
+FixtureCanvas::~FixtureCanvas()
+{
+    cancelPendingUpdate();
+}
 
 void FixtureCanvas::setHideUnpatched (bool shouldHide)
 {
@@ -70,6 +73,11 @@ void FixtureCanvas::rebuild()
         {
             if (onEditGroupColour != nullptr)
                 onEditGroupColour (name);
+        };
+
+        box->onPreviewChanged = [this]
+        {
+            scheduleLiveBackgroundRefresh();
         };
 
         box->onDragStart = [this] (FixtureBox& dragged)
@@ -123,32 +131,25 @@ void FixtureCanvas::rebuild()
 
 void FixtureCanvas::refreshLiveBackgrounds()
 {
+    // Resolve solo/mute once for the whole burst of parameter updates, then
+    // refresh every group from the same snapshot.
     const auto mixState = processor.getMixState();
-    int liveBoxes = 0;
 
     for (auto& box : boxes)
-    {
-        if (box->usesLiveBackground())
-            ++liveBoxes;
-
         box->updateLiveBackground (mixState);
-    }
-
-    // One shared fallback timer updates live backgrounds for host automation
-    // and group solo/mute changes. Local slider edits arrive immediately via
-    // ChannelStrip::onPreviewChanged.
-    if (liveBoxes > 0)
-        startTimerHz (60);
-    else
-        stopTimer();
 }
 
-void FixtureCanvas::timerCallback()
+void FixtureCanvas::scheduleLiveBackgroundRefresh()
 {
-    const auto mixState = processor.getMixState();
+    // Coalesce level, solo and mute updates into one shared UI update: even if
+    // dozens of channels change in one audio block, all groups are computed
+    // once before the next repaint.
+    triggerAsyncUpdate();
+}
 
-    for (auto& box : boxes)
-        box->updateLiveBackground (mixState);
+void FixtureCanvas::handleAsyncUpdate()
+{
+    refreshLiveBackgrounds();
 }
 
 void FixtureCanvas::layoutContent()

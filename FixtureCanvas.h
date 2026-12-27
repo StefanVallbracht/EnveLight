@@ -14,7 +14,7 @@
 // can be reordered by dragging their header); ungrouped channels follow in a
 // responsive grid.
 class FixtureCanvas : public juce::Component,
-                      private juce::Timer
+                      private juce::AsyncUpdater
 {
 public:
     FixtureCanvas (EnveLightAudioProcessor& processorToUse,
@@ -33,10 +33,11 @@ public:
     void resized() override;
 
 private:
-    void timerCallback() override;
+    void handleAsyncUpdate() override;
     void layoutContent();
     void finishBoxDrag (FixtureBox& box);
     void refreshLiveBackgrounds();
+    void scheduleLiveBackgroundRefresh();
 
     EnveLightAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& valueTreeState;

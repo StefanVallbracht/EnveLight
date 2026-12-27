@@ -81,6 +81,17 @@ void ChannelStrip::setBackdropColour (juce::Colour newBackdrop)
     refresh();
 }
 
+void ChannelStrip::setLiveBackdropColour (juce::Colour newBackdrop)
+{
+    if (backdrop == newBackdrop)
+        return;
+
+    // Live automation only changes the card backdrop: no tooltip, buttons or
+    // title colours to refresh, just repaint the strip.
+    backdrop = newBackdrop;
+    repaint();
+}
+
 void ChannelStrip::refresh()
 {
     const auto& info = patch.getChannel (channel);
