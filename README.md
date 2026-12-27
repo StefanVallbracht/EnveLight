@@ -23,7 +23,7 @@ fixture statuses.
 
 ## Download
 
-**[Download the latest Windows release](https://github.com/airman/EnveLight/releases/latest)**
+**[Download the latest Windows release](https://github.com/StefanVallbracht/EnveLight/releases/latest)**
 
 The ZIP contains the ready-to-use **VST3 plugin** and **Standalone app**
 (`EnveLight.vst3`, `EnveLight.exe`, plus `ftd2xx64.dll`) and a demo patch
@@ -33,7 +33,7 @@ To load the demo patch, use **Patches → Import patch settings...** (the file i
 also available in the repository at
 [Resources/envelight-demo-patch.json](Resources/envelight-demo-patch.json)).
 
-[![Latest release](https://img.shields.io/github/v/release/airman/EnveLight?label=Download)](https://github.com/airman/EnveLight/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/StefanVallbracht/EnveLight?label=Download)](https://github.com/StefanVallbracht/EnveLight/releases/latest)
 
 ## Features
 
