@@ -2,12 +2,23 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <atomic>
+
 #include "PatchData.h"
 
 // Host-visible names are derived from the patch, so Ableton Live and other
 // DAWs show the user's channel/group labels instead of "Channel 1" etc.
 namespace ParameterNames
 {
+    // The VST3 wrapper caches parameter units and only emits
+    // kParamTitlesChanged when a cached field actually changes. Flipping this
+    // invisible unit lets a delayed refresh notify the host even if an earlier
+    // title-change restart was ignored during session recall.
+    inline juce::String refreshUnit (const std::atomic<unsigned int>& generation)
+    {
+        return (generation.load() & 1u) != 0 ? " " : "";
+    }
+
     inline juce::String channelName (int channel, const PatchData& patch)
     {
         const auto& info = patch.getChannel (channel);
@@ -53,13 +64,15 @@ namespace ParameterNames
 class ChannelLevelParameter : public juce::AudioParameterFloat
 {
 public:
-    ChannelLevelParameter (int channelToUse, const PatchData& patchToUse)
+    ChannelLevelParameter (int channelToUse, const PatchData& patchToUse,
+                           const std::atomic<unsigned int>& labelGenerationToUse)
         : juce::AudioParameterFloat (juce::ParameterID { juce::String (channelToUse), 1 },
                                      ParameterNames::channelName (channelToUse, patchToUse),
                                      juce::NormalisableRange<float> (0.0f, 255.0f, 1.0f),
                                      0.0f),
           channel (channelToUse),
-          patch (patchToUse)
+          patch (patchToUse),
+          labelGeneration (labelGenerationToUse)
     {
     }
 
@@ -69,9 +82,15 @@ public:
                     .substring (0, juce::jmax (0, maximumStringLength));
     }
 
+    juce::String getLabel() const override
+    {
+        return ParameterNames::refreshUnit (labelGeneration);
+    }
+
 private:
     int channel;
     const PatchData& patch;
+    const std::atomic<unsigned int>& labelGeneration;
 };
 
 // A boolean parameter whose host name follows the group that currently
@@ -79,7 +98,8 @@ private:
 class GroupToggleParameter : public juce::AudioParameterBool
 {
 public:
-    GroupToggleParameter (int slotToUse, bool soloToggle, const PatchData& patchToUse)
+    GroupToggleParameter (int slotToUse, bool soloToggle, const PatchData& patchToUse,
+                          const std::atomic<unsigned int>& labelGenerationToUse)
         : juce::AudioParameterBool (
               juce::ParameterID {
                   "g" + juce::String (slotToUse) + (soloToggle ? "s" : "m"), 1 },
@@ -88,7 +108,8 @@ public:
               false),
           slot (slotToUse),
           solo (soloToggle),
-          patch (patchToUse)
+          patch (patchToUse),
+          labelGeneration (labelGenerationToUse)
     {
     }
 
@@ -100,8 +121,14 @@ public:
         return parameterName.substring (0, juce::jmax (0, maximumStringLength));
     }
 
+    juce::String getLabel() const override
+    {
+        return ParameterNames::refreshUnit (labelGeneration);
+    }
+
 private:
     int slot;
     bool solo;
     const PatchData& patch;
+    const std::atomic<unsigned int>& labelGeneration;
 };

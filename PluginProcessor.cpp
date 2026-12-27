@@ -14,12 +14,15 @@ EnveLightAudioProcessor::createParameterLayout()
 
     // Keep the legacy parameter IDs "1".."512" so old sessions still load.
     for (int channel = 1; channel <= UsbDmxPro::dmxChannels; ++channel)
-        params.push_back (std::make_unique<ChannelLevelParameter> (channel, patch));
+        params.push_back (std::make_unique<ChannelLevelParameter> (channel, patch,
+                                                                   hostLabelRefreshGeneration));
 
     for (int slot = 1; slot <= numGroups; ++slot)
     {
-        params.push_back (std::make_unique<GroupToggleParameter> (slot, true, patch));
-        params.push_back (std::make_unique<GroupToggleParameter> (slot, false, patch));
+        params.push_back (std::make_unique<GroupToggleParameter> (slot, true, patch,
+                                                                  hostLabelRefreshGeneration));
+        params.push_back (std::make_unique<GroupToggleParameter> (slot, false, patch,
+                                                                  hostLabelRefreshGeneration));
     }
 
     return { params.begin(), params.end() };
@@ -68,10 +71,9 @@ EnveLightAudioProcessor::~EnveLightAudioProcessor()
 
 void EnveLightAudioProcessor::prepareToPlay (double, int)
 {
-    // Activation happens after session recall in hosts like Ableton Live, so
-    // use it to trigger the pending host name refresh before the fallback timer.
-    if (hostNameRefreshPending.load())
-        triggerAsyncUpdate();
+    // Deliberately does not trigger a pending host name refresh: Ableton Live
+    // can activate the plugin before session recall has finished, when
+    // restartComponent (kParamTitlesChanged) is still ignored.
 }
 
 const juce::String EnveLightAudioProcessor::getName() const
@@ -258,8 +260,7 @@ void EnveLightAudioProcessor::applyPatchState()
 void EnveLightAudioProcessor::patchChanged()
 {
     applyPatchState();
-    hostNameRefreshPending.store (false);
-    stopTimer();
+    cancelHostNameRefresh();
     triggerAsyncUpdate();
     patchBroadcaster.sendChangeMessage();
 }
@@ -271,15 +272,22 @@ void EnveLightAudioProcessor::notifyHostParameterInfo()
                            .withParameterInfoChanged (true));
 }
 
+void EnveLightAudioProcessor::startHostNameRefresh()
+{
+    cancelHostNameRefresh();
+    startTimer (hostNameRefreshIntervalsMs[0]);
+}
+
+void EnveLightAudioProcessor::cancelHostNameRefresh()
+{
+    stopTimer();
+    hostNameRefreshAttempt = 0;
+    hostNameRefreshCleanupDue = false;
+    hostLabelRefreshGeneration.store (0);
+}
+
 void EnveLightAudioProcessor::handleAsyncUpdate()
 {
-    if (hostNameRefreshPending.exchange (false))
-    {
-        stopTimer();
-        notifyHostParameterInfo();
-        return;
-    }
-
     // Parameter names are derived from the patch; ask the host to re-read them.
     updateHostDisplay (juce::AudioProcessor::ChangeDetails()
                            .withParameterInfoChanged (true)
@@ -288,10 +296,31 @@ void EnveLightAudioProcessor::handleAsyncUpdate()
 
 void EnveLightAudioProcessor::timerCallback()
 {
-    stopTimer();
-
-    if (hostNameRefreshPending.exchange (false))
+    if (hostNameRefreshCleanupDue)
+    {
+        stopTimer();
+        hostNameRefreshCleanupDue = false;
+        hostNameRefreshAttempt = 0;
+        // Restore the empty unit even if the final retry was ignored by the host.
+        hostLabelRefreshGeneration.store (0);
         notifyHostParameterInfo();
+        return;
+    }
+
+    // Toggle a dummy unit on every parameter so the VST3 wrapper always detects
+    // a change and emits kParamTitlesChanged again.
+    hostLabelRefreshGeneration.fetch_add (1);
+    notifyHostParameterInfo();
+
+    if (++hostNameRefreshAttempt >= maxHostNameRefreshAttempts)
+    {
+        hostNameRefreshCleanupDue = true;
+        startTimer (1000);
+    }
+    else
+    {
+        startTimer (hostNameRefreshIntervalsMs[hostNameRefreshAttempt]);
+    }
 }
 
 #ifndef JucePlugin_PreferredChannelConfigurations
@@ -361,12 +390,10 @@ void EnveLightAudioProcessor::setStateInformation (const void* data, int sizeInB
             patchBroadcaster.sendChangeMessage();
 
             // Ableton Live ignores kParamTitlesChanged while recalling a
-            // session. Keep the VST3 wrapper's cached titles unchanged for now
-            // and send the first name refresh after recall has finished, so the
-            // wrapper actually emits kParamTitlesChanged and the host re-reads
-            // all patch-derived channel and group names.
-            hostNameRefreshPending.store (true);
-            startTimer (1500);
+            // session. Retry the title refresh on a delayed schedule so the
+            // wrapper emits kParamTitlesChanged after recall has finished and
+            // the host re-reads all patch-derived channel and group names.
+            startHostNameRefresh();
 
             if (usbDmxPro != nullptr)
                 usbDmxPro->restoreSelection (

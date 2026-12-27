@@ -192,4 +192,34 @@ if(ENVELIGHT_BUILD_TESTS)
     )
 
     add_test(NAME StatePolicyTests COMMAND EnveLightStatePolicyTests)
+
+    juce_add_console_app(EnveLightParameterNameTests
+        PRODUCT_NAME "EnveLight Parameter Name Tests"
+        NEEDS_WEB_BROWSER FALSE
+        NEEDS_CURL FALSE
+    )
+
+    target_sources(EnveLightParameterNameTests
+        PRIVATE
+            Tests/ParameterNameTests.cpp
+            PatchData.cpp
+    )
+
+    target_compile_definitions(EnveLightParameterNameTests
+        PRIVATE
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+    )
+
+    target_link_libraries(EnveLightParameterNameTests
+        PRIVATE
+            juce::juce_core
+            juce::juce_data_structures
+            juce::juce_audio_processors
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags
+    )
+
+    add_test(NAME ParameterNameTests COMMAND EnveLightParameterNameTests)
 endif()

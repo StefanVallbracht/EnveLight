@@ -81,6 +81,8 @@ private:
     void timerCallback() override;
     void handleAsyncUpdate() override;
     void notifyHostParameterInfo();
+    void startHostNameRefresh();
+    void cancelHostNameRefresh();
     void applyPatchState();
     void reconcileGroupMixStates();
     void resetGroupMixOrder();
@@ -92,6 +94,9 @@ private:
     // The patch has to outlive the parameters because their host-visible names
     // are derived from it during construction.
     PatchData patch;
+
+    // Constructed before the parameters and read by their getLabel() override.
+    std::atomic<unsigned int> hostLabelRefreshGeneration { 0 };
     juce::AudioProcessorValueTreeState parameters;
 
     std::array<std::atomic<float>*, UsbDmxPro::dmxChannels> channelParams {};
@@ -110,8 +115,13 @@ private:
     std::vector<juce::String> groupMixOrder;
 
     // Ableton Live ignores kParamTitlesChanged while recalling a session, so a
-    // state load defers its first host name refresh until recall has finished.
-    std::atomic<bool> hostNameRefreshPending { false };
+    // state load retries the name refresh on a delayed schedule, forcing the
+    // VST3 wrapper to re-emit the notification on each attempt.
+    static constexpr int maxHostNameRefreshAttempts = 4;
+    static constexpr int hostNameRefreshIntervalsMs [maxHostNameRefreshAttempts] =
+        { 500, 500, 1000, 1500 };
+    int hostNameRefreshAttempt = 0;
+    bool hostNameRefreshCleanupDue = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (EnveLightAudioProcessor)
 };
